@@ -1,0 +1,94 @@
+# GEMM shapes C[M,N] = A[M,K] @ B[K,N], row-major, fp16 inputs.
+# 78 shapes: 36 train, 4 val, 20 calibration, 6 recalibration, 12 test.
+# Never train, tune or calibrate on test shapes. Recalibration shapes are used
+# only for the per-family recalibration experiment (cascade question C2).
+# random_aligned shapes were drawn once with random.Random(2026): each of M, N, K
+# is 64 * randint(4, 128); the first 18 are train, the next 4 val, the last 20
+# calibration. Frozen at the end of phase 1b.
+expected_counts: {train: 36, val: 4, calibration: 20, recalibration: 6, test: 12}
+shapes:
+  # square (train)
+  - {name: sq_256, M: 256, N: 256, K: 256, family: square, split: train}
+  - {name: sq_512, M: 512, N: 512, K: 512, family: square, split: train}
+  - {name: sq_1024, M: 1024, N: 1024, K: 1024, family: square, split: train}
+  - {name: sq_2048, M: 2048, N: 2048, K: 2048, family: square, split: train}
+  - {name: sq_4096, M: 4096, N: 4096, K: 4096, family: square, split: train}
+  - {name: sq_8192, M: 8192, N: 8192, K: 8192, family: square, split: train}
+  # LLM projections (train): M in {128, 512, 2048, 8192} x (N, K)
+  - {name: llm_m128_n4096_k4096, M: 128, N: 4096, K: 4096, family: llm_projection, split: train}
+  - {name: llm_m128_n14336_k4096, M: 128, N: 14336, K: 4096, family: llm_projection, split: train}
+  - {name: llm_m128_n4096_k14336, M: 128, N: 4096, K: 14336, family: llm_projection, split: train}
+  - {name: llm_m512_n4096_k4096, M: 512, N: 4096, K: 4096, family: llm_projection, split: train}
+  - {name: llm_m512_n14336_k4096, M: 512, N: 14336, K: 4096, family: llm_projection, split: train}
+  - {name: llm_m512_n4096_k14336, M: 512, N: 4096, K: 14336, family: llm_projection, split: train}
+  - {name: llm_m2048_n4096_k4096, M: 2048, N: 4096, K: 4096, family: llm_projection, split: train}
+  - {name: llm_m2048_n14336_k4096, M: 2048, N: 14336, K: 4096, family: llm_projection, split: train}
+  - {name: llm_m2048_n4096_k14336, M: 2048, N: 4096, K: 14336, family: llm_projection, split: train}
+  - {name: llm_m8192_n4096_k4096, M: 8192, N: 4096, K: 4096, family: llm_projection, split: train}
+  - {name: llm_m8192_n14336_k4096, M: 8192, N: 14336, K: 4096, family: llm_projection, split: train}
+  - {name: llm_m8192_n4096_k14336, M: 8192, N: 4096, K: 14336, family: llm_projection, split: train}
+  # random aligned: 18 train, 4 val, 20 calibration
+  - {name: rand_00, M: 1216, N: 2816, K: 4352, family: random_aligned, split: train}
+  - {name: rand_01, M: 8000, N: 4416, K: 5504, family: random_aligned, split: train}
+  - {name: rand_02, M: 7296, N: 8000, K: 1088, family: random_aligned, split: train}
+  - {name: rand_03, M: 7488, N: 2048, K: 7552, family: random_aligned, split: train}
+  - {name: rand_04, M: 5120, N: 5312, K: 4800, family: random_aligned, split: train}
+  - {name: rand_05, M: 3648, N: 6656, K: 4928, family: random_aligned, split: train}
+  - {name: rand_06, M: 4736, N: 7104, K: 6208, family: random_aligned, split: train}
+  - {name: rand_07, M: 6592, N: 6528, K: 4224, family: random_aligned, split: train}
+  - {name: rand_08, M: 6400, N: 6528, K: 5056, family: random_aligned, split: train}
+  - {name: rand_09, M: 3840, N: 2176, K: 256, family: random_aligned, split: train}
+  - {name: rand_10, M: 5248, N: 896, K: 1152, family: random_aligned, split: train}
+  - {name: rand_11, M: 2560, N: 6912, K: 1024, family: random_aligned, split: train}
+  - {name: rand_12, M: 3904, N: 320, K: 6912, family: random_aligned, split: train}
+  - {name: rand_13, M: 7552, N: 5824, K: 4224, family: random_aligned, split: train}
+  - {name: rand_14, M: 5760, N: 2816, K: 1920, family: random_aligned, split: train}
+  - {name: rand_15, M: 3456, N: 2304, K: 3072, family: random_aligned, split: train}
+  - {name: rand_16, M: 7808, N: 3136, K: 6848, family: random_aligned, split: train}
+  - {name: rand_17, M: 3328, N: 6336, K: 4416, family: random_aligned, split: train}
+  - {name: rand_18, M: 5440, N: 832, K: 6144, family: random_aligned, split: val}
+  - {name: rand_19, M: 3008, N: 960, K: 4800, family: random_aligned, split: val}
+  - {name: rand_20, M: 4608, N: 2624, K: 2560, family: random_aligned, split: val}
+  - {name: rand_21, M: 3968, N: 1408, K: 7424, family: random_aligned, split: val}
+  - {name: rand_22, M: 5504, N: 6016, K: 6080, family: random_aligned, split: calibration}
+  - {name: rand_23, M: 4928, N: 2752, K: 448, family: random_aligned, split: calibration}
+  - {name: rand_24, M: 7168, N: 6016, K: 3264, family: random_aligned, split: calibration}
+  - {name: rand_25, M: 3200, N: 4032, K: 3712, family: random_aligned, split: calibration}
+  - {name: rand_26, M: 960, N: 3520, K: 7552, family: random_aligned, split: calibration}
+  - {name: rand_27, M: 4992, N: 4736, K: 4288, family: random_aligned, split: calibration}
+  - {name: rand_28, M: 7360, N: 1152, K: 3712, family: random_aligned, split: calibration}
+  - {name: rand_29, M: 4352, N: 6784, K: 6400, family: random_aligned, split: calibration}
+  - {name: rand_30, M: 7296, N: 5120, K: 7424, family: random_aligned, split: calibration}
+  - {name: rand_31, M: 4224, N: 3456, K: 7744, family: random_aligned, split: calibration}
+  - {name: rand_32, M: 4544, N: 2368, K: 7168, family: random_aligned, split: calibration}
+  - {name: rand_33, M: 3648, N: 4864, K: 7808, family: random_aligned, split: calibration}
+  - {name: rand_34, M: 4160, N: 4416, K: 4480, family: random_aligned, split: calibration}
+  - {name: rand_35, M: 6848, N: 448, K: 4928, family: random_aligned, split: calibration}
+  - {name: rand_36, M: 2048, N: 6528, K: 1280, family: random_aligned, split: calibration}
+  - {name: rand_37, M: 6912, N: 640, K: 8128, family: random_aligned, split: calibration}
+  - {name: rand_38, M: 6016, N: 4480, K: 7488, family: random_aligned, split: calibration}
+  - {name: rand_39, M: 5696, N: 1088, K: 6080, family: random_aligned, split: calibration}
+  - {name: rand_40, M: 5312, N: 3712, K: 4096, family: random_aligned, split: calibration}
+  - {name: rand_41, M: 1408, N: 4160, K: 7488, family: random_aligned, split: calibration}
+  # non-aligned: every dimension odd, so no dimension or stride is divisible by 16
+  # and Triton compiles the unpipelined variant. 3 recalibration, 6 test.
+  - {name: na_0, M: 999, N: 999, K: 999, family: non_aligned, split: recalibration}
+  - {name: na_1, M: 1537, N: 2049, K: 1023, family: non_aligned, split: test}
+  - {name: na_2, M: 3001, N: 4097, K: 513, family: non_aligned, split: test}
+  - {name: na_3, M: 777, N: 5001, K: 3333, family: non_aligned, split: test}
+  - {name: na_4, M: 2501, N: 1499, K: 2999, family: non_aligned, split: recalibration}
+  - {name: na_5, M: 4999, N: 999, K: 4097, family: non_aligned, split: test}
+  - {name: na_6, M: 127, N: 8191, K: 4095, family: non_aligned, split: test}
+  - {name: na_7, M: 6001, N: 3007, K: 1501, family: non_aligned, split: recalibration}
+  - {name: na_8, M: 4095, N: 14335, K: 4095, family: non_aligned, split: test}
+  # skinny decode: M in {8, 16, 32} x (N, K). Recalibration takes one shape per M
+  # and per (N, K) pair (a Latin square); the other 6 are test.
+  - {name: dec_m8_n4096_k4096, M: 8, N: 4096, K: 4096, family: skinny_decode, split: recalibration}
+  - {name: dec_m8_n14336_k4096, M: 8, N: 14336, K: 4096, family: skinny_decode, split: test}
+  - {name: dec_m8_n4096_k14336, M: 8, N: 4096, K: 14336, family: skinny_decode, split: test}
+  - {name: dec_m16_n4096_k4096, M: 16, N: 4096, K: 4096, family: skinny_decode, split: test}
+  - {name: dec_m16_n14336_k4096, M: 16, N: 14336, K: 4096, family: skinny_decode, split: recalibration}
+  - {name: dec_m16_n4096_k14336, M: 16, N: 4096, K: 14336, family: skinny_decode, split: test}
+  - {name: dec_m32_n4096_k4096, M: 32, N: 4096, K: 4096, family: skinny_decode, split: test}
+  - {name: dec_m32_n14336_k4096, M: 32, N: 14336, K: 4096, family: skinny_decode, split: test}
+  - {name: dec_m32_n4096_k14336, M: 32, N: 4096, K: 14336, family: skinny_decode, split: recalibration}

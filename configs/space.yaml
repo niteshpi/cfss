@@ -1,0 +1,11 @@
+# Schedule space for the Triton GEMM kernel (kernels/matmul.py).
+# Full Cartesian product: 5 x 4 x 3 x 3 x 4 x 2 = 1,440 configs.
+# Frozen at the end of phase 1b.
+params:
+  BLOCK_M: [16, 32, 64, 128, 256]
+  BLOCK_N: [32, 64, 128, 256]
+  BLOCK_K: [32, 64, 128]
+  num_warps: [2, 4, 8]
+  num_stages: [2, 3, 4, 5]
+  GROUP_M: [1, 8]
+expected_count: 1440
