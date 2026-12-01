@@ -1,4 +1,4 @@
-# src/agent (phase 2, weeks 5–8)
+# src/agent (phase 2)
 
 - `oracle.py`: replay service over the measured table, with a run budget.
 - `tools.py`: tool API (`measure`, `verify`, `predict`, `compile_feedback`).
