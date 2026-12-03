@@ -15,11 +15,12 @@ Gate: a correct, timed GEMM on Euler, and the partial-compile (TTGIR) check.
 - [x] TTGIR check on CPU: stopping after TTGIR works (about 0.15 s vs 0.8 s for a full compile)
 - [x] Verifier rules R1–R5 (`mlir/verify.py`)
 - [x] Euler setup, GPU probe and Slurm scripts (`scripts/`, `slurm/`)
-- [x] Euler GPU inventory; A100 chosen (`ENV.md`)
-- [ ] Access to the `research` partition and A100 nodes confirmed
-- [ ] Conda environment on Euler; torch and Triton versions recorded in `ENV.md`
-- [ ] GPU probe on an A100: correctness, offline-vs-GPU compile match, launch check (`slurm/probe.sbatch`)
-- [ ] Compile sweep re-run with Euler's Triton version, for the aligned, non-aligned and decode variants
+- [x] Euler GPU inventory; main GPU: RTX 4000 Ada, sm_89 (`ENV.md`)
+- [x] Conda environment on Euler: torch 2.15.0+cu132, Triton 3.9.0 (`ENV.md`)
+- [x] GPU probe on the RTX 4000 Ada: all launched configs correct, offline compile matches the GPU exactly, verifier verdicts match launches
+- [ ] Slurm account for the `research` partition (none yet; short jobs run on `instruction`)
+- [x] Compile sweep for sm_89, aligned: 1,440 configs, verifier rejects 472 with no false rejects or misses
+- [ ] Compile sweep for sm_89, non-aligned and decode variants
 - [ ] Measurement of one (shape, config) point: correctness, timing, L2 flush (`src/measure.py`)
 - [ ] Resumable measurement sweep (`src/sweep.py`, `slurm/sweep.sbatch`)
 - [ ] First batch job (3 shapes × 20 configs); full-sweep GPU-hours estimated
@@ -30,7 +31,7 @@ Gate: verifier scored against real launches, full dataset measured, benchmark fr
 
 - [ ] Verifier audit against GPU launches (false rejects and misses per rule)
 - [ ] Noise study: run-to-run timing variance (`slurm/noise.sbatch`)
-- [ ] Full sweep: 112,320 (shape, config) points on the A100
+- [ ] Full sweep: 112,320 (shape, config) points on the RTX 4000 Ada
 - [ ] Schedules emitted as MLIR text (`mlir/emit.py`); optional xDSL dialect
 - [ ] Benchmark frozen (`report/methodology.md` v1)
 
@@ -60,8 +61,9 @@ Gate: models, search and (if adopted) the cascade done; methodology frozen.
 
 | Risk | Why it matters | What we do |
 | --- | --- | --- |
-| No access to A100 nodes on `research` | All measurements are planned on the A100 | Check with `scripts/probe_gpu.sh`; fall back to the RTX A4500 |
-| Euler's Triton differs from the 3.9 used so far | Compile results and verifier calibration may shift | Re-run the compile sweep on Euler before the freeze |
+| No Slurm account, so `research` jobs barely start | The full sweep needs many GPU-hours | Ask to be added to the group's account; meanwhile short jobs on `instruction` (same GPU model) |
+| Small 70 W GPU lowers clocks under load | Timing noise | Noise study in 1b; record clocks in the first batch job |
+| Triton changes version | Compile results and verifier calibration may shift | Euler has Triton 3.9.0, the version used so far; pin it until the freeze |
 | Full sweep takes too long | 112,320 points, about 1.6x the original plan | Estimate from the first batch job; trim calibration shapes or the space before the freeze |
 | Stopping Triton after TTGIR breaks in a new version | Cascade stage 1 needs it | Already works on CPU; fall back to a two-level cascade |
 | Too few calibration shapes for the guarantee | Each shape is one calibration point | Keep all 20 through the freeze |

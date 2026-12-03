@@ -47,7 +47,7 @@ For one GEMM kernel, six schedule knobs already give 1,440 configurations, and t
 
 - **Schedules:** BLOCK_M × BLOCK_N × BLOCK_K × num_warps × num_stages × GROUP_M = 1,440 configurations.
 - **Shapes:** 78 GEMM shapes in five families: square, LLM projections, random aligned, non-aligned and skinny decode. Split into 36 train, 4 validation, 20 calibration, 6 recalibration and 12 test. Non-aligned and skinny decode are held out for testing.
-- **Measurement:** FP16 inputs, FP32 accumulation, on an NVIDIA A100 (UW–Madison Euler cluster). Correctness against `torch.matmul` in FP32 (tolerance 1e-2); 10 warm-up and 50 timed runs with CUDA events and an L2 flush between runs.
+- **Measurement:** FP16 inputs, FP32 accumulation, on an NVIDIA RTX 4000 SFF Ada (UW–Madison Euler cluster). Correctness against `torch.matmul` in FP32 (tolerance 1e-2); 10 warm-up and 50 timed runs with CUDA events and an L2 flush between runs.
 - **Baselines:** cuBLAS, the Triton tutorial's autotune list, the best single configuration, Triton's built-in pruning, and a tritonBLAS-style analytic pick.
 
 ## 6. Progress
@@ -62,15 +62,17 @@ Built:
 - The verifier, rules R1–R5 (`mlir/verify.py`).
 - Euler setup, GPU probe and Slurm job scripts (`scripts/`, `slurm/`). Test suite: 23 tests pass.
 
-First results, from compiling all 1,440 configurations for the A100 on a CPU (Triton 3.9; not yet confirmed on a GPU):
+First results. Compiler data comes from compiling all 1,440 configurations on a CPU for the RTX 4000 Ada (sm_89) with Triton 3.9.0, the version installed on Euler. The first GPU probe on Euler confirmed it: the CPU compile matched the GPU's own compile exactly in shared memory and registers for every configuration tried.
 
-- **Stopping after TTGIR works** and takes about 0.15 s against about 0.8 s for a full compile (median), so the cascade's first compile stage is feasible and all compiler feedback can be collected without a GPU.
-- **Alignment changes the kernel.** Triton pipelines the loads only when N and K are divisible by 16, so the non-aligned test family compiles to a different, unpipelined kernel.
-- **Verifier rule R1** (shared memory) has no false rejects and no misses at the A100, H100 and RTX A4500 limits.
-- **Verifier rule R3** (registers) rejects 240 configurations, all of which really spill; it catches 240 of the 394 spilling configurations.
+- **The kernel is correct on the GPU.** Every configuration that launched matched the FP32 reference, and all 15 kernel tests passed.
+- **Stopping after TTGIR works:** about 0.14 s against 0.84 s for a full compile (median), so the cascade's first compile stage is feasible and all compiler feedback can be collected without a GPU.
+- **Alignment changes the kernel.** Triton pipelines the loads only when N and K are divisible by 16, so the non-aligned test family compiles to a different, unpipelined kernel with different shared-memory and register use.
+- **The verifier rejects 472 of 1,440 configurations** on the RTX 4000 Ada, leaving 968 for the GPU, with no mistakes so far:
+    - R1 (shared memory): 348 configurations exceed the 101,376-byte limit; no false rejects and no misses. On the GPU, Triton refused to launch exactly the configurations R1 rejected.
+    - R3 (registers): rejects 240 configurations, all of which really spill; it catches 240 of the 392 spilling configurations.
 - **No configuration failed to compile**, so verifier misses can only come from launch limits.
 
-Remaining in phase 1a: run the GPU probe on an A100 (correctness, offline-vs-GPU compile match, launch check), re-run the compile sweep with Euler's Triton version, and write the measurement and resumable sweep code, then a first small batch job to size the full sweep.
+Remaining in phase 1a: the measurement and resumable sweep code, then a first small batch job to time the kernel and size the full sweep.
 
 ### Phase 1b: verifier and dataset (next)
 
@@ -91,5 +93,5 @@ LLM agents in the loop, using the measured table as a replay oracle, so no new G
 ## 8. Open questions
 
 - Whether the certified cascade is adopted, and its guarantee target (for example, 95% confidence of keeping a schedule within 3% of the best).
-- Access to the A100 nodes on Euler's `research` partition.
+- A Slurm account on Euler's `research` partition, needed for the full measurement sweep.
 - Exact non-aligned shape sizes and skinny decode M values (currently 8, 16 and 32).

@@ -103,7 +103,7 @@ Results are reported with medians and 95% bootstrap confidence intervals. Only m
 
 ## Status
 
-Phase 1a in progress. Implemented: schedule space and shape set (`configs/`, `src/space.py`, `src/shapes.py`), the Triton GEMM kernel, a stage-by-stage offline compiler that reports stage times, TTGIR, shared memory, registers and spills without a GPU (`src/compile.py`, `scripts/compile_sweep.py`), the static verifier R1–R5 (`mlir/verify.py`), and GPU probe and environment scripts. Measurement on Euler (A100) has not started.
+Phase 1a in progress. Implemented: schedule space and shape set (`configs/`, `src/space.py`, `src/shapes.py`), the Triton GEMM kernel, a stage-by-stage offline compiler that reports stage times, TTGIR, shared memory, registers and spills without a GPU (`src/compile.py`, `scripts/compile_sweep.py`), the static verifier R1–R5 (`mlir/verify.py`), and GPU probe and environment scripts. The kernel runs correctly on the main GPU (RTX 4000 Ada on Euler), and offline compile matches the GPU exactly; timing and the measurement sweep are next.
 
 ## Setup
 

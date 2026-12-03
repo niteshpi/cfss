@@ -17,32 +17,56 @@ No AMD GPUs on Euler.
 Pin the GPU model with the gres type, not `--constraint=ampere` (that tag covers both A100 and A4500):
 
 ```
-srun -p research --gres=gpu:a100:1 -t 01:00:00 --pty bash
+srun -p research --gres=gpu:rtx4000ada:1 -t 01:00:00 --pty bash
 ```
 
 ## Choice for experiments
 
-- **Primary (all phase 1 measurements):** A100 (`gpu:a100`), pending a check that `ent_gpu` nodes are open to this account.
-- **Fallback primary:** RTX A4500 (`gpu:rtxa4500`), same sm_86 architecture as the RTX 3060 laptop.
-- **Cross-GPU (E7):** H100, plus A4500 or RTX 4000 Ada.
-- **Development:** RTX 3060 laptop or A4500.
+- **Main GPU (all phase 1 measurements):** RTX 4000 SFF Ada (`gpu:rtx4000ada`, sm_89, 48 SMs, 20 GiB, 70 W). It is the only model on both `research` and `instruction` (euler01–04 serve both), and the most numerous (48 GPUs), so data measured now on `instruction` matches what `research` gives later.
+- **Per-block shared-memory limit:** 101,376 bytes (confirmed by Triton's launch error on this GPU).
+- **Cross-GPU (E7):** A100 or H100 when available, plus RTX A4500.
+- **Development:** RTX 3060 laptop (sm_86).
 - **Not used:** RTX 2080 Ti (sm_75, outdated for current Triton).
+- The 70 W small-form-factor card may lower its clocks under sustained load; the noise study (phase 1b) checks this.
 
-## Still to record
+## Access and limits
 
-- Access to `ent_gpu` nodes (try the `srun` above).
-- Partition time limits: `sinfo -p research -o "%P %l"`.
-- Driver version (`nvidia-smi` on an A100 node), CUDA, torch and Triton versions (`scripts/check_env.py`).
+| Partition | Time limit | Priority tier | Our access |
+| --- | --- | --- | --- |
+| `research` | 16 days 16 h | 200 | Jobs accepted but wait at `Priority`: the account has no Slurm account association (`sshare` is empty), so priority is about 104. A100 estimate was a week; RTX A4500 and Ada gave no estimate |
+| `interactive` | 16 days 16 h | 100 | Lower tier than `research`; not useful |
+| `instruction` | 45 min | — | Allocates immediately (RTX 4000 Ada). Meant for coursework: short probes and tests only |
+
+To fix: get added to the group's Slurm account (ask Yilong, or CAE with the advisor as sponsor), then add `-A <account>` to the job scripts.
+
+## Software (Euler, from `scripts/check_env.py`)
+
+| Item | Version |
+| --- | --- |
+| NVIDIA driver | 580.159.04 (CUDA 13.0) |
+| Python | 3.12.16 |
+| torch | 2.15.0+cu132 (CUDA 13.2) |
+| Triton | 3.9.0 |
+| numpy / xdsl / xgboost / lightgbm / scikit-learn | 2.5.4 / 0.78.0 / 3.4.1 / 4.7.0 / 1.9.1 |
+
+Installed with `bash scripts/setup_env.sh cu132`.
+
+## First GPU probe (job 139094, RTX 4000 Ada)
+
+- 7 of 8 probe configs launched, all correct against the fp32 reference; 15 of 15 kernel tests passed.
+- Offline (CPU) compile matched the GPU's JIT compile exactly for every launched config: shared memory and register count.
+- The verifier rejected 2 configs (shared memory 147,456 B and 524,288 B); Triton refused both. It accepted 7; all 7 launched.
+- Compile on the compute node's CPU (euler01): stop after TTGIR 0.076 s, full compile 0.74 s.
 
 ## Offline compilation (no GPU)
 
 Triton compiles for any target without a GPU, so compiler feedback can be collected on CPU nodes:
 
 ```
-python scripts/compile_sweep.py --arch 80 --variant aligned --workers 8
+python scripts/compile_sweep.py --arch 89 --variant aligned --workers 8
 ```
 
 - Shared memory comes from Triton's metadata; registers and spills from the ptxas log of the cubin stage.
 - `n_regs` and `n_spills` on a JIT-compiled kernel only appear after it loads on a GPU; `scripts/probe_kernel.py` checks they match the offline numbers.
 - Triton 3.9 warns unless `TRITON_DEFAULT_FP_FUSION` is set; set it to 1 (the current default) in job scripts.
-- Prototyped with Triton 3.9.0 on CPU. Record the version pinned by the Euler torch wheel here once installed; offline compiles must use the same version as the GPU runs.
+- Offline compiles must use the same Triton version as the GPU runs: 3.9.0 on Euler, the same version used for the CPU sweeps.
