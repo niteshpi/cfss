@@ -1,5 +1,5 @@
 # Measurement protocol for one (shape, config) point. Frozen at the end of phase 1b.
-gpu: a100                 # Euler gres type; one GPU model for all core experiments
+gpu: rtx4000ada           # Euler gres type (RTX 4000 SFF Ada, sm_89); one GPU model for all core experiments
 dtype:
   inputs: fp16
   accumulator: fp32
