@@ -1,0 +1,267 @@
+{
+  "device": "NVIDIA RTX 4000 SFF Ada Generation",
+  "arch": 89,
+  "torch": "2.15.0+cu132",
+  "triton": "3.9.0",
+  "cuda": "13.2",
+  "runs": [
+    {
+      "config": "m128_n128_k64_w4_s3_g8",
+      "shape": "probe_aligned",
+      "variant": "aligned",
+      "smem_estimate": 65536,
+      "verifier_rejects": false,
+      "offline": {
+        "shared": 65536,
+        "n_regs": 255,
+        "spill_store_bytes": 0,
+        "error": null
+      },
+      "launched": true,
+      "error": null,
+      "correct": true,
+      "max_abs_err": 0.03124237060546875,
+      "jit": {
+        "shared": 65536,
+        "n_regs": 255,
+        "n_spills": 0,
+        "asm_keys": [
+          "cubin",
+          "llir",
+          "ptx",
+          "source",
+          "ttgir",
+          "ttir"
+        ]
+      },
+      "match_shared": true,
+      "match_regs": true
+    },
+    {
+      "config": "m64_n64_k32_w4_s2_g1",
+      "shape": "probe_aligned",
+      "variant": "aligned",
+      "smem_estimate": 8192,
+      "verifier_rejects": false,
+      "offline": {
+        "shared": 8192,
+        "n_regs": 96,
+        "spill_store_bytes": 4,
+        "error": null
+      },
+      "launched": true,
+      "error": null,
+      "correct": true,
+      "max_abs_err": 0.03124237060546875,
+      "jit": {
+        "shared": 8192,
+        "n_regs": 96,
+        "n_spills": 2,
+        "asm_keys": [
+          "cubin",
+          "llir",
+          "ptx",
+          "source",
+          "ttgir",
+          "ttir"
+        ]
+      },
+      "match_shared": true,
+      "match_regs": true
+    },
+    {
+      "config": "m128_n256_k64_w8_s4_g8",
+      "shape": "probe_aligned",
+      "variant": "aligned",
+      "smem_estimate": 147456,
+      "verifier_rejects": true,
+      "offline": {
+        "shared": 147456,
+        "n_regs": 237,
+        "spill_store_bytes": 0,
+        "error": null
+      },
+      "launched": false,
+      "error": "OutOfResources: out of resource: shared memory, Required: 147456, Hardware limit: 101376. Reducing block sizes or `num_stages` may help."
+    },
+    {
+      "config": "m16_n32_k32_w2_s2_g1",
+      "shape": "probe_aligned",
+      "variant": "aligned",
+      "smem_estimate": 3072,
+      "verifier_rejects": false,
+      "offline": {
+        "shared": 3072,
+        "n_regs": 56,
+        "spill_store_bytes": 0,
+        "error": null
+      },
+      "launched": true,
+      "error": null,
+      "correct": true,
+      "max_abs_err": 0.03124237060546875,
+      "jit": {
+        "shared": 3072,
+        "n_regs": 56,
+        "n_spills": 0,
+        "asm_keys": [
+          "cubin",
+          "llir",
+          "ptx",
+          "source",
+          "ttgir",
+          "ttir"
+        ]
+      },
+      "match_shared": true,
+      "match_regs": true
+    },
+    {
+      "config": "m128_n128_k64_w4_s3_g8",
+      "shape": "probe_odd",
+      "variant": "m0_n0_k0",
+      "smem_estimate": 32768,
+      "verifier_rejects": false,
+      "offline": {
+        "shared": 32768,
+        "n_regs": 255,
+        "spill_store_bytes": 716,
+        "error": null
+      },
+      "launched": true,
+      "error": null,
+      "correct": true,
+      "max_abs_err": 0.0626373291015625,
+      "jit": {
+        "shared": 32768,
+        "n_regs": 255,
+        "n_spills": 90,
+        "asm_keys": [
+          "cubin",
+          "llir",
+          "ptx",
+          "source",
+          "ttgir",
+          "ttir"
+        ]
+      },
+      "match_shared": true,
+      "match_regs": true
+    },
+    {
+      "config": "m64_n64_k32_w4_s2_g1",
+      "shape": "probe_odd",
+      "variant": "m0_n0_k0",
+      "smem_estimate": 8192,
+      "verifier_rejects": false,
+      "offline": {
+        "shared": 8192,
+        "n_regs": 163,
+        "spill_store_bytes": 0,
+        "error": null
+      },
+      "launched": true,
+      "error": null,
+      "correct": true,
+      "max_abs_err": 0.0626373291015625,
+      "jit": {
+        "shared": 8192,
+        "n_regs": 163,
+        "n_spills": 0,
+        "asm_keys": [
+          "cubin",
+          "llir",
+          "ptx",
+          "source",
+          "ttgir",
+          "ttir"
+        ]
+      },
+      "match_shared": true,
+      "match_regs": true
+    },
+    {
+      "config": "m128_n256_k64_w8_s4_g8",
+      "shape": "probe_odd",
+      "variant": "m0_n0_k0",
+      "smem_estimate": 65536,
+      "verifier_rejects": false,
+      "offline": {
+        "shared": 65536,
+        "n_regs": 255,
+        "spill_store_bytes": 404,
+        "error": null
+      },
+      "launched": true,
+      "error": null,
+      "correct": true,
+      "max_abs_err": 0.0626373291015625,
+      "jit": {
+        "shared": 65536,
+        "n_regs": 255,
+        "n_spills": 70,
+        "asm_keys": [
+          "cubin",
+          "llir",
+          "ptx",
+          "source",
+          "ttgir",
+          "ttir"
+        ]
+      },
+      "match_shared": true,
+      "match_regs": true
+    },
+    {
+      "config": "m16_n32_k32_w2_s2_g1",
+      "shape": "probe_odd",
+      "variant": "m0_n0_k0",
+      "smem_estimate": 1024,
+      "verifier_rejects": false,
+      "offline": {
+        "shared": 3072,
+        "n_regs": 113,
+        "spill_store_bytes": 0,
+        "error": null
+      },
+      "launched": true,
+      "error": null,
+      "correct": true,
+      "max_abs_err": 0.0626373291015625,
+      "jit": {
+        "shared": 3072,
+        "n_regs": 113,
+        "n_spills": 0,
+        "asm_keys": [
+          "cubin",
+          "llir",
+          "ptx",
+          "source",
+          "ttgir",
+          "ttir"
+        ]
+      },
+      "match_shared": true,
+      "match_regs": true
+    }
+  ],
+  "too_big": {
+    "config": "m256_n256_k128_w8_s5_g8",
+    "launched": false,
+    "error": "OutOfResources: out of resource: shared memory, Required: 524288, Hardware limit: 101376. Reducing block sizes or `num_stages` may help.",
+    "verifier_rejects": true
+  },
+  "stage_timing": {
+    "stop_after_ttgir_s": 0.07588251796551049,
+    "ttgir_ok": true,
+    "full_stage_seconds": {
+      "frontend": 0.00623070599976927,
+      "ttir": 0.0027099770377390087,
+      "ttgir": 0.06017347099259496,
+      "llir": 0.4922914960188791,
+      "ptx": 0.04424838098930195,
+      "cubin": 0.13859443401452154
+    },
+    "full_total_s": 0.7442484650528058
+  }
+}
