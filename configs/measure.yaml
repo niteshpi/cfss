@@ -1,0 +1,26 @@
+# Measurement protocol for one (shape, config) point. Frozen at the end of phase 1b.
+gpu: a100                 # Euler gres type; one GPU model for all core experiments
+dtype:
+  inputs: fp16
+  accumulator: fp32
+  output: fp16
+inputs:
+  distribution: randn
+  seed: 0
+correctness:
+  reference: torch.matmul on fp32 copies of the inputs
+  atol: 1.0e-2
+  rtol: 1.0e-2
+timing:
+  warmup: 10
+  reps: 50
+  timer: cuda_events
+  l2_flush_mb: 256        # buffer zeroed between timed runs
+  stats: [p10, median, p90]
+compile:
+  stages: [ttir, ttgir, llir, ptx, cubin]   # timed one by one
+  save_ttgir: true
+  verifier_mode: log_only  # log the verdict, compile anyway (to count false rejects)
+output:
+  dir: results/raw
+  format: jsonl            # one line per (shape, config), appended immediately

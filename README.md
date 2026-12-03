@@ -42,17 +42,17 @@ If schedule search uses what the compiler reports (static resource use and IR st
 | num_stages | 2, 3, 4, 5 |
 | GROUP_M | 1, 8 |
 
-**Workloads (48 GEMM shapes, FP16 inputs, FP32 accumulation):**
+**Workloads (78 GEMM shapes, FP16 inputs, FP32 accumulation):**
 
 | Family | Count | Split |
 | --- | --- | --- |
 | Square (256 to 8192) | 6 | train |
 | LLM projection shapes | 12 | train |
-| Random rectangular, multiples of 64 | 22 | 18 train, 4 validation |
-| Non-aligned rectangular | 4 | test |
-| Skinny decode (M = 16, 32) | 4 | test |
+| Random rectangular, multiples of 64 | 42 | 18 train, 4 validation, 20 calibration |
+| Non-aligned rectangular (all dimensions odd) | 9 | 3 recalibration, 6 test |
+| Skinny decode (M = 8, 16, 32) | 9 | 3 recalibration, 6 test |
 
-The test set holds out two whole shape families. No model or search setting is tuned on test shapes.
+The test set holds out two whole shape families. No model or search setting is tuned or calibrated on test shapes. Calibration and recalibration shapes serve the proposed certified cascade (conformal cut thresholds).
 
 **Baselines:** cuBLAS (`torch.matmul`), the Triton tutorial's autotune list, and the best single fixed config.
 
@@ -72,11 +72,16 @@ Results are reported with medians and 95% bootstrap confidence intervals. Only m
 
 ## Roadmap
 
-| Phase | Weeks | Focus |
-| --- | --- | --- |
-| 1 | 1–4 | Kernel, verifier, full measurement sweep, cost models, replay search, experiments E1–E7, report |
-| 2 | 5–8 | Agents in the loop: LLM agents that use the verifier and cost model as tools, and agents that propose new verifier rules and features, scored against the measured table |
-| Later | — | Port the schedule dialect and verifier to spatial dataflow NPUs (e.g. AMD XDNA via MLIR-AIE) |
+| Phase | Focus |
+| --- | --- |
+| 1a | Setup: environment, kernel, measurement, offline compile and the TTGIR check |
+| 1b | Verifier R1–R5, full measurement sweep, benchmark freeze |
+| 1c | Features, cost models, certified cascade (proposed), replay search; methodology freeze |
+| 1d | Experiments E1–E7 and C1–C3, report |
+| 2a | Novelty check, replay oracle and agent tools |
+| 2b | Agents use the verifier and cost model as tools (levels 1–2) |
+| 2c | Agents propose new verifier rules, features and stage filters, scored against the measured table (level 3) |
+| Later | Port the schedule dialect and verifier to spatial dataflow NPUs (e.g. AMD XDNA via MLIR-AIE) |
 
 ## Repository layout
 
@@ -93,12 +98,12 @@ Results are reported with medians and 95% bootstrap confidence intervals. Only m
 | `notebooks/` | Exploratory analysis |
 | `results/` | Raw measurements (not in git), processed tables, figures |
 | `literature/` | Paper reviews |
-| `report/` | Weekly updates, methodology, paper, slides |
+| `report/` | Progress updates, methodology, paper, slides |
 | `ENV.md` | Hardware, driver and software versions, dataset checksums |
 
 ## Status
 
-Skeleton only: directories, empty source files and READMEs. Nothing is implemented yet.
+Phase 1a in progress. Implemented: schedule space and shape set (`configs/`, `src/space.py`, `src/shapes.py`), the Triton GEMM kernel, a stage-by-stage offline compiler that reports stage times, TTGIR, shared memory, registers and spills without a GPU (`src/compile.py`, `scripts/compile_sweep.py`), the static verifier R1–R5 (`mlir/verify.py`), and GPU probe and environment scripts. Measurement on Euler (A100) has not started.
 
 ## Setup
 
