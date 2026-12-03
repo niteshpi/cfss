@@ -63,3 +63,10 @@ def test_some_configs_pass_on_every_gpu():
 def test_smem_estimate_ignores_epilogue_when_pipelined():
     # Triton reports 12,288 B here; the output tile (16,384 B) is not allocated.
     assert estimate_smem(Config(64, 128, 32, 2, 2, 1)) == 12_288
+
+
+def test_smem_estimate_unpipelined_matches_gpu():
+    # Read on an RTX 4000 Ada (Triton 3.9) for a 999x999x999 shape.
+    assert estimate_smem(Config(16, 32, 32, 2, 2, 1), "m0_n0_k0") == 3_072
+    assert estimate_smem(Config(64, 64, 32, 4, 2, 1), "m0_n0_k0") == 8_192
+    assert estimate_smem(Config(128, 256, 64, 8, 4, 8), "m0_n0_k0") == 65_536

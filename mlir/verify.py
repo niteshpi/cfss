@@ -78,17 +78,19 @@ def pipelined(variant: str) -> bool:
 def estimate_smem(cfg, variant: str = "aligned", elem_bytes: int = 2) -> int:
     """Shared memory Triton allocates for this config, in bytes.
 
-    Pipelined: (num_stages - 1) buffers of the A and B tiles. Unpipelined: the
-    fp16 output tile used for the epilogue layout conversion.
+    Pipelined: (num_stages - 1) buffers of the A and B tiles. Unpipelined: one
+    buffer of the A and B tiles, or the fp16 output tile used for the epilogue
+    layout conversion, whichever is larger.
 
-    Checked against Triton 3.9 metadata.shared for all 1,440 aligned configs on
-    sm_80: exact for 1,424; the other 16 also use an epilogue buffer and are
-    underestimated, but none of them sits near a GPU limit, so R1 has no false
-    rejects and no misses at the A100, H100 and RTX A4500 limits.
+    Pipelined case checked against Triton 3.9 metadata.shared for all 1,440
+    aligned configs on sm_80: exact for 1,424; the other 16 also use an epilogue
+    buffer and are underestimated, but none sits near a GPU limit. Unpipelined
+    case checked on an RTX 4000 Ada (e.g. 16x32x32 needs 3,072 B, not the
+    1,024 B of the output tile alone).
     """
-    if not pipelined(variant):
-        return cfg.BLOCK_M * cfg.BLOCK_N * elem_bytes
     ab_tiles = (cfg.BLOCK_M * cfg.BLOCK_K + cfg.BLOCK_K * cfg.BLOCK_N) * elem_bytes
+    if not pipelined(variant):
+        return max(ab_tiles, cfg.BLOCK_M * cfg.BLOCK_N * elem_bytes)
     return (cfg.num_stages - 1) * ab_tiles
 
 
@@ -96,7 +98,7 @@ def acc_regs_per_thread(cfg) -> float:
     return cfg.BLOCK_M * cfg.BLOCK_N / (cfg.num_warps * 32)
 
 
-def verify(cfg, gpu: GpuSpec | str = "a100", shape=None, variant: str | None = None,
+def verify(cfg, gpu: GpuSpec | str = "rtx4000ada", shape=None, variant: str | None = None,
            th: Thresholds = Thresholds()) -> list[Finding]:
     """Check one config. `shape` (a src.shapes.Shape) enables R5 and sets the variant."""
     gpu = GPUS[gpu] if isinstance(gpu, str) else gpu
