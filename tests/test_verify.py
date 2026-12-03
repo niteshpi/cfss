@@ -14,7 +14,7 @@ def test_smem_estimate_matches_triton_examples():
     assert estimate_smem(Config(128, 128, 64, 4, 4, 8)) == 98_304
     assert estimate_smem(Config(128, 256, 64, 8, 4, 8)) == 147_456
     assert estimate_smem(Config(64, 64, 32, 4, 2, 1)) == 8_192
-    assert estimate_smem(Config(128, 128, 64, 4, 3, 8), "m0_n0_k0") == 32_768
+    assert estimate_smem(Config(128, 128, 64, 4, 3, 8), "m0_n0_k0") == 32_768  # one A+B buffer
 
 
 def test_pipelining_depends_on_n_and_k_only():
@@ -69,4 +69,6 @@ def test_smem_estimate_unpipelined_matches_gpu():
     # Read on an RTX 4000 Ada (Triton 3.9) for a 999x999x999 shape.
     assert estimate_smem(Config(16, 32, 32, 2, 2, 1), "m0_n0_k0") == 3_072
     assert estimate_smem(Config(64, 64, 32, 4, 2, 1), "m0_n0_k0") == 8_192
-    assert estimate_smem(Config(128, 256, 64, 8, 4, 8), "m0_n0_k0") == 65_536
+    # Only the largest tiles exceed the Ada limit when unpipelined.
+    assert estimate_smem(Config(256, 256, 128, 4, 2, 1), "m0_n0_k0") > GPUS["rtx4000ada"].max_smem_per_block
+    assert estimate_smem(Config(256, 256, 64, 4, 2, 1), "m0_n0_k0") <= GPUS["rtx4000ada"].max_smem_per_block

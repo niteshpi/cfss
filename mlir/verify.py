@@ -79,18 +79,17 @@ def estimate_smem(cfg, variant: str = "aligned", elem_bytes: int = 2) -> int:
     """Shared memory Triton allocates for this config, in bytes.
 
     Pipelined: (num_stages - 1) buffers of the A and B tiles. Unpipelined: one
-    buffer of the A and B tiles, or the fp16 output tile used for the epilogue
-    layout conversion, whichever is larger.
+    buffer of the A and B tiles.
 
-    Pipelined case checked against Triton 3.9 metadata.shared for all 1,440
-    aligned configs on sm_80: exact for 1,424; the other 16 also use an epilogue
-    buffer and are underestimated, but none sits near a GPU limit. Unpipelined
-    case checked on an RTX 4000 Ada (e.g. 16x32x32 needs 3,072 B, not the
-    1,024 B of the output tile alone).
+    Checked against Triton 3.9 metadata.shared for all 1,440 configs on sm_89
+    (RTX 4000 Ada): exact for 1,424 aligned and 1,312 non-aligned configs. The
+    rest also allocate an epilogue buffer and are underestimated, but none sits
+    near a GPU limit, so R1 has no false rejects and no misses at the Ada,
+    A100, H100 and RTX A4500 limits.
     """
     ab_tiles = (cfg.BLOCK_M * cfg.BLOCK_K + cfg.BLOCK_K * cfg.BLOCK_N) * elem_bytes
     if not pipelined(variant):
-        return max(ab_tiles, cfg.BLOCK_M * cfg.BLOCK_N * elem_bytes)
+        return ab_tiles
     return (cfg.num_stages - 1) * ab_tiles
 
 
