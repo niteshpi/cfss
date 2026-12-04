@@ -9,8 +9,9 @@ For a few configs on one aligned and one non-aligned shape it:
   2. reads n_regs, n_spills and metadata.shared from the JIT-compiled kernel,
   3. compiles the same config offline with src.compile and compares shared
      memory and registers (offline compile is what the cascade relies on),
-  4. launches a config whose shared memory exceeds the GPU limit and records
-     whether Triton refuses it (ground truth for verifier rule R1),
+  4. records configs Triton refuses to launch (shared memory over the GPU
+     limit) next to the verifier's verdict, plus one config that is too big
+     for every GPU (ground truth for verifier rule R1),
   5. times a stop-after-TTGIR compile against a full compile.
 """
 
@@ -51,28 +52,49 @@ def loaded_counts(compiled) -> tuple[int | None, int | None]:
     return getattr(compiled, "n_regs", None), getattr(compiled, "n_spills", None)
 
 
-def probe_one(cfg: Config, shape: Shape, arch: int) -> dict:
+def probe_one(cfg: Config, shape: Shape, arch: int, gpu_name: str | None) -> dict:
+    """One config on one shape. A refused launch is a result, not an error:
+    it is the ground truth the verifier's R1 verdict is checked against."""
     torch.manual_seed(0)
     a = torch.randn(shape.M, shape.K, device="cuda", dtype=torch.float16)
     b = torch.randn(shape.K, shape.N, device="cuda", dtype=torch.float16)
-    c, compiled = matmul(a, b, cfg)
-    torch.cuda.synchronize()
-    ref = a.float() @ b.float()
-    ok = torch.allclose(c.float(), ref, atol=1e-2, rtol=1e-2)
-    max_err = (c.float() - ref).abs().max().item()
-    n_regs, n_spills = loaded_counts(compiled)
     off = compile_staged(cfg, shape.variant, arch)
-    return {
+    row = {
         "config": cfg.id, "shape": shape.name, "variant": shape.variant,
-        "correct": bool(ok), "max_abs_err": max_err,
-        "jit": {"shared": compiled.metadata.shared, "n_regs": n_regs, "n_spills": n_spills,
-                "asm_keys": sorted(compiled.asm.keys())},
+        "smem_estimate": estimate_smem(cfg, shape.variant),
+        "verifier_rejects": rejected(verify(cfg, gpu_name, shape=shape)) if gpu_name else None,
         "offline": {"shared": off.shared_bytes, "n_regs": off.n_regs,
                     "spill_store_bytes": off.spill_store_bytes, "error": off.error},
-        "smem_estimate": estimate_smem(cfg, shape.variant),
-        "match_shared": compiled.metadata.shared == off.shared_bytes,
-        "match_regs": n_regs == off.n_regs,
     }
+    try:
+        c, compiled = matmul(a, b, cfg)
+        torch.cuda.synchronize()
+    except Exception as e:  # e.g. triton OutOfResources (shared memory over the limit)
+        row.update(launched=False, error=f"{type(e).__name__}: {e}"[:300])
+        return row
+    ref = a.float() @ b.float()
+    n_regs, n_spills = loaded_counts(compiled)
+    row.update(
+        launched=True, error=None,
+        correct=bool(torch.allclose(c.float(), ref, atol=1e-2, rtol=1e-2)),
+        max_abs_err=(c.float() - ref).abs().max().item(),
+        jit={"shared": compiled.metadata.shared, "n_regs": n_regs, "n_spills": n_spills,
+             "asm_keys": sorted(compiled.asm.keys())},
+        match_shared=compiled.metadata.shared == off.shared_bytes,
+        match_regs=n_regs == off.n_regs,
+    )
+    return row
+
+
+def show(r: dict) -> None:
+    head = f"{r['shape']:14s} {r['config']:24s} verifier_rejects={r['verifier_rejects']}"
+    if not r["launched"]:
+        print(f"{head} launched=False ({r['error'][:80]})", flush=True)
+        return
+    print(f"{head} launched=True correct={r['correct']} "
+          f"shared jit/offline={r['jit']['shared']}/{r['offline']['shared']} "
+          f"regs jit/offline={r['jit']['n_regs']}/{r['offline']['n_regs']} "
+          f"spills={r['jit']['n_spills']}", flush=True)
 
 
 def probe_too_big(arch: int, gpu_name: str) -> dict:
@@ -101,7 +123,7 @@ def stage_timing(arch: int) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--gpu", default=None, help="verifier GPU key, e.g. a100 (see mlir/verify.py)")
+    ap.add_argument("--gpu", default=None, help="verifier GPU key, e.g. rtx4000ada (see mlir/verify.py)")
     ap.add_argument("--out", type=Path, default=REPO / "results" / "processed" / "probe.json")
     args = ap.parse_args()
 
@@ -110,16 +132,17 @@ def main() -> None:
     report = {
         "device": torch.cuda.get_device_name(), "arch": arch,
         "torch": torch.__version__, "triton": triton.__version__, "cuda": torch.version.cuda,
-        "runs": [probe_one(c, s, arch) for s in PROBE_SHAPES for c in PROBE_CONFIGS],
-        "too_big": probe_too_big(arch, args.gpu),
-        "stage_timing": stage_timing(arch),
+        "runs": [],
     }
+    for s in PROBE_SHAPES:
+        for c in PROBE_CONFIGS:
+            r = probe_one(c, s, arch, args.gpu)
+            show(r)
+            report["runs"].append(r)
+    report["too_big"] = probe_too_big(arch, args.gpu)
+    report["stage_timing"] = stage_timing(arch)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2))
-    for r in report["runs"]:
-        print(f"{r['shape']:14s} {r['config']:24s} correct={r['correct']} "
-              f"shared jit/offline={r['jit']['shared']}/{r['offline']['shared']} "
-              f"regs jit/offline={r['jit']['n_regs']}/{r['offline']['n_regs']} spills={r['jit']['n_spills']}")
     print("too big:", report["too_big"])
     print("stage timing:", report["stage_timing"])
     print(f"wrote {args.out}")

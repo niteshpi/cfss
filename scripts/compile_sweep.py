@@ -4,7 +4,7 @@ Writes one JSON line per config with per-stage compile times, shared memory,
 registers and spills. Resumable: configs already in the output file are skipped.
 TTGIR is saved under results/ttgir/ when --save-ttgir is set.
 
-    python scripts/compile_sweep.py --arch 80 --variant aligned --workers 8
+    python scripts/compile_sweep.py --arch 89 --variant aligned --workers 8
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ def _one(cid: str, variant: str, arch: int, save_ttgir: bool) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--arch", type=int, default=80)
+    ap.add_argument("--arch", type=int, default=89)
     ap.add_argument("--variant", default="aligned")
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--limit", type=int, default=None, help="compile only the first N configs")

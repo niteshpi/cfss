@@ -8,10 +8,10 @@
 
 # Offline compile of all 1,440 configs for one GPU arch and shape variant.
 # CPU only: no GPU is requested. Resumable, so a requeued job continues.
-#   sbatch slurm/compile_sweep.sbatch 80 aligned
-#   sbatch slurm/compile_sweep.sbatch 80 m0_n0_k0
+#   sbatch slurm/compile_sweep.sbatch 89 aligned     (89 = RTX 4000 Ada, the main GPU)
+#   sbatch slurm/compile_sweep.sbatch 89 m0_n0_k0
 set -eo pipefail
-ARCH="${1:-80}"
+ARCH="${1:-89}"
 VARIANT="${2:-aligned}"
 source slurm/env.sh
 

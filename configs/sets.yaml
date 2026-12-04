@@ -1,0 +1,53 @@
+# Named subsets of shapes and configs for runs smaller than the full benchmark.
+
+shape_sets:
+  # Pilot dataset: 18 of the 78 shapes, covering every family and split.
+  # The slowest shapes (e.g. 8192^3) are left out so the pilot fits in short jobs.
+  pilot:
+    # train (9)
+    - sq_1024
+    - sq_4096
+    - llm_m512_n4096_k4096
+    - llm_m2048_n14336_k4096
+    - llm_m128_n4096_k14336
+    - rand_00
+    - rand_09
+    - rand_10
+    - rand_15
+    # val (2)
+    - rand_18
+    - rand_20
+    # calibration (3)
+    - rand_23
+    - rand_25
+    - rand_36
+    # test (4): two held-out families
+    - na_1
+    - na_5
+    - dec_m16_n4096_k4096
+    - dec_m32_n14336_k4096
+  # Timing smoke test: one small aligned and one non-aligned shape.
+  smoke:
+    - sq_1024
+    - na_0
+  # Noise study shapes.
+  noise:
+    - sq_1024
+    - llm_m512_n4096_k4096
+    - na_0      # non-aligned; recalibration shape, so no test shape is touched
+
+config_sets:
+  # Timing smoke test and noise study: a spread of tile sizes, warps and stages.
+  smoke:
+    - m128_n128_k64_w4_s3_g8
+    - m64_n64_k32_w4_s2_g1
+    - m128_n256_k64_w8_s4_g8    # rejected by R1 on the RTX 4000 Ada
+    - m16_n32_k32_w2_s2_g1
+    - m64_n128_k64_w4_s4_g8
+    - m256_n128_k32_w4_s2_g1    # rejected by R3 (accumulator needs 256 regs/thread)
+  noise:
+    - m128_n128_k64_w4_s3_g8
+    - m64_n64_k32_w4_s2_g1
+    - m64_n128_k64_w4_s4_g8
+    - m32_n64_k32_w2_s3_g1
+    - m128_n64_k64_w4_s3_g8

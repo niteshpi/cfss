@@ -1,5 +1,5 @@
 # Measurement protocol for one (shape, config) point. Frozen at the end of phase 1b.
-gpu: a100                 # Euler gres type; one GPU model for all core experiments
+gpu: rtx4000ada           # Euler gres type (RTX 4000 SFF Ada, sm_89); one GPU model for all core experiments
 dtype:
   inputs: fp16
   accumulator: fp32
@@ -12,11 +12,19 @@ correctness:
   atol: 1.0e-2
   rtol: 1.0e-2
 timing:
-  warmup: 10
-  reps: 50
+  # Repetitions are capped by count and by a time budget, so a slow config
+  # (e.g. one that spills) cannot use up a job: at most 10 warmup and 50
+  # timed runs, at least 5 timed runs, about 25 ms of warmup and 150 ms of
+  # timed runs per point.
+  max_warmup: 10
+  max_reps: 50
+  min_reps: 5
+  warmup_ms: 25
+  rep_ms: 150
   timer: cuda_events
-  l2_flush_mb: 256        # buffer zeroed between timed runs
+  l2_flush_mb: 256        # buffer zeroed between timed runs (outside the timed region)
   stats: [p10, median, p90]
+  baseline: cublas        # torch.matmul on the same fp16 inputs, timed the same way, once per shape
 compile:
   stages: [ttir, ttgir, llir, ptx, cubin]   # timed one by one
   save_ttgir: true
