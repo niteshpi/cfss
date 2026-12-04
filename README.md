@@ -103,15 +103,75 @@ Results are reported with medians and 95% bootstrap confidence intervals. Only m
 
 ## Status
 
-Phase 1a in progress. Implemented: schedule space and shape set (`configs/`, `src/space.py`, `src/shapes.py`), the Triton GEMM kernel, a stage-by-stage offline compiler that reports stage times, TTGIR, shared memory, registers and spills without a GPU (`src/compile.py`, `scripts/compile_sweep.py`), the static verifier R1–R5 (`mlir/verify.py`), and GPU probe and environment scripts. The kernel runs correctly on the main GPU (RTX 4000 Ada on Euler), and offline compile matches the GPU exactly; timing and the measurement sweep are next.
+Phase 1a done: the schedule space and shape set, the Triton GEMM kernel, a stage-by-stage offline compiler (stage times, TTGIR, shared memory, registers, spills without a GPU), the static verifier R1–R5, and resumable time-capped measurement with a cuBLAS baseline. On the main GPU (full-size RTX 4000 Ada on Euler) the kernel is correct, the offline compile matches the GPU's exactly, the verifier's verdicts match real launches, and timing works (`results/processed/`). Next: phase 1b, the measured dataset and the verifier's accuracy.
 
 ## Setup
 
-Requirements: Python ≥ 3.11 and an NVIDIA GPU.
+Requirements: Python ≥ 3.11 and an NVIDIA GPU (for measuring; compiling and the verifier run on CPU).
 
 1. PyTorch, installed from the PyTorch index that matches the local CUDA driver. Triton ships with the torch wheel and is not installed separately.
 2. Remaining dependencies: `pip install -r requirements.txt`.
 3. GPU, driver and package versions are recorded in `ENV.md`.
+
+On Euler, both steps are one script, run once on the login node (use `cu128` if the driver is older than 580):
+
+```
+bash scripts/setup_env.sh cu132
+```
+
+## How to run
+
+All commands run from the repository root. On Euler, programs run only inside Slurm jobs; the login node is for setup, submitting jobs and reading results. Every job script sources `slurm/env.sh`, which activates the environment.
+
+**Check access and GPUs** (login node, Slurm queries only):
+
+```
+bash scripts/probe_gpu.sh
+```
+
+**Tests** (CPU; the kernel test is skipped without a GPU):
+
+```
+pytest -q tests/
+```
+
+**GPU probe:** versions, kernel correctness, offline compile vs the GPU's compile, and the verifier's shared-memory rule against real launches. Writes `results/processed/probe_<gpu>.json`.
+
+```
+sbatch -p instruction --exclude=euler01,euler02 --gres=gpu:1 slurm/probe.sbatch
+```
+
+**Offline compile sweep** (CPU only, no GPU): compiles all 1,440 configs for one GPU arch and shape variant, recording stage times, shared memory, registers and spills. Writes `results/raw/compile_sm<arch>_<variant>.jsonl`.
+
+```
+sbatch slurm/compile_sweep.sbatch 89 aligned
+```
+
+**Timing smoke test:** 6 configs × 2 shapes plus cuBLAS, a few minutes. Writes `results/raw/measure_smoke_smoke_s0of1.jsonl`.
+
+```
+sbatch -p instruction --exclude=euler01,euler02 -t 0:15:00 --gres=gpu:1 slurm/sweep.sbatch smoke 1 smoke
+```
+
+**Measurement sweep:** a job array, one shard of the configs per task, resumable (resubmit the same line to continue). For example, the 18-shape pilot in 8 shards:
+
+```
+sbatch -p instruction --exclude=euler01,euler02 -t 0:40:00 --gres=gpu:1 --array=0-7 slurm/sweep.sbatch pilot 8
+```
+
+**Noise study:** a few points measured 30 times each.
+
+```
+sbatch -p instruction --exclude=euler01,euler02 -t 0:40:00 --gres=gpu:1 slurm/noise.sbatch
+```
+
+**Check a results file** (rows, duplicates, launches, correctness, GPU model; run after `source slurm/env.sh`):
+
+```
+python -m src.sweep --check results/raw/measure_smoke_smoke_s0of1.jsonl
+```
+
+Job output goes to `logs/<name>_<jobid>.out` and `.err`. `--exclude=euler01,euler02` keeps jobs on the full-size RTX 4000 Ada nodes (see `ENV.md`). On a local GPU, the same programs run directly, for example `python scripts/probe_kernel.py --gpu rtx3060` or `python -m src.sweep --shapes smoke --configs smoke`.
 
 ## Key references
 
