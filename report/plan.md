@@ -4,7 +4,9 @@ Work is organized in phases and subphases. Status: `[x]` done, `[ ]` to do.
 
 ## Phase 1: compiler-feedback-guided schedule search
 
-### 1a: setup
+### 1a: setup (done)
+
+Delivers: the tools to compile, verify and measure one GEMM, proven on the GPU.
 
 Gate: a correct, timed GEMM on Euler, and the partial-compile (TTGIR) check.
 
@@ -23,16 +25,20 @@ Gate: a correct, timed GEMM on Euler, and the partial-compile (TTGIR) check.
 - [ ] Compile sweep for sm_89, non-aligned and decode variants
 - [x] Measurement of one (shape, config) point: correctness, timing, L2 flush (`src/measure.py`)
 - [x] Resumable measurement sweep, split into parallel jobs (`src/sweep.py`, `slurm/sweep.sbatch`)
-- [ ] Timing smoke test on Euler (6 configs × 2 shapes)
+- [x] Timing smoke test on Euler (6 configs × 2 shapes): all launches correct, R1's refusal confirmed, best Triton config 1.14× faster than cuBLAS on 1024³ (`results/processed/smoke_rtx4000ada.md`)
+- [x] Main GPU pinned to one card: full-size RTX 4000 Ada on euler03/euler04 (the same Slurm name also covers a 70 W SFF card)
 
-### 1b: verifier and dataset (in progress)
+### 1b: verifier and dataset (pilot done; full sweep pending)
+
+Delivers: the measured dataset and the verifier's accuracy on real launches, using 1a's tools (the pilot sweep runs on 1a's code but is 1b's output).
 
 Gate: verifier scored against real launches, full dataset measured, benchmark frozen.
 
 - [x] Analysis script: verifier audit, correctness, best vs cuBLAS, noise (`scripts/analyze_sweep.py`)
-- [ ] Verifier audit against GPU launches, on the pilot (18 shapes)
-- [ ] Noise study: run-to-run timing variance (`slurm/noise.sbatch`)
-- [ ] Pilot sweep: 18 shapes × 1,440 configs
+- [x] Pilot sweep: 18 shapes × 1,440 configs (25,920 points), all on the full-size RTX 4000 Ada
+- [x] Verifier audit against GPU launches, on the pilot: no false rejects, no misses; never rejects the best config (`results/processed/pilot_summary.md`)
+- [x] Noise study: median CV 0.14% over 30 repeats
+- [x] GPU-model check at job start (`--require-device`), since one Slurm name covers two cards
 - [ ] Full sweep: 112,320 (shape, config) points on the RTX 4000 Ada (needs a Slurm account)
 - [x] Schedules emitted as MLIR text, parsed by xDSL (`mlir/emit.py`)
 - [ ] Optional: typed xDSL dialect (`mlir/sched_dialect.py`)
@@ -40,6 +46,8 @@ Gate: verifier scored against real launches, full dataset measured, benchmark fr
 - [ ] Benchmark frozen (methodology v1 final)
 
 ### 1c: models and search
+
+Delivers: feature sets, cost models and search methods (and the cascade, if adopted), evaluated on 1b's data.
 
 Gate: models, search and (if adopted) the cascade done; methodology frozen.
 
@@ -52,10 +60,14 @@ Gate: models, search and (if adopted) the cascade done; methodology frozen.
 
 ### 1d: experiments and report
 
+Delivers: the final experiments and the paper and talk.
+
 - [ ] Experiments E1–E7 (and C1–C3 for the cascade)
 - [ ] Report as an 8-page paper, and the talk
 
 ## Phase 2: agents in the loop
+
+Delivers: agents that use, then improve, the verifier and cost model, scored against the measured table (no new GPU time).
 
 - [ ] 2a: novelty check, replay oracle and agent tools (`src/agent/`)
 - [ ] 2b: agents use the verifier and cost model as tools (levels 1–2)

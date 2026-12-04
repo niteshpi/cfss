@@ -4,7 +4,7 @@ Status: draft. Frozen at the end of phase 1b, once the full sweep is measured. U
 
 ## Hardware and software
 
-- **GPU:** NVIDIA RTX 4000 SFF Ada (sm_89, 48 SMs, 20 GiB, 70 W), Euler cluster. One GPU model for all core experiments.
+- **GPU:** NVIDIA RTX 4000 Ada Generation, the full-size card (sm_89, 48 SMs, 20 GiB), on Euler nodes euler03 and euler04. One GPU model for all core experiments: the same Slurm name also covers the 70 W RTX 4000 SFF Ada, so jobs exclude the nodes that have it, and the sweep refuses to mix GPU models in one results file.
 - **Software:** driver 580.159.04, torch 2.15.0+cu132, Triton 3.9.0. Offline compiles use the same Triton version.
 
 ## Schedule space and shapes
@@ -46,10 +46,10 @@ The verifier's rules play two roles, so they are scored two ways:
 
 ## Noise
 
-The same points are measured 30 times each (`slurm/noise.sbatch`). The coefficient of variation of the median sets the smallest difference treated as real when comparing configurations or methods.
+The same points are measured 30 times each (`slurm/noise.sbatch`). The coefficient of variation of the median sets the smallest difference treated as real when comparing configurations or methods. Pilot: median CV 0.14% over 15 points; the largest spread (5%) is on the smallest shape (about 40 µs per run), where the CUDA-event timer's resolution (about 0.5 µs) is about 1% of a run. Differences under 1% are treated as ties; on shapes with runs under 100 µs, under 2%.
 
 ## Open items before the freeze
 
 - The full 78-shape sweep (needs a Slurm account on `research`).
-- Whether the 70 W GPU lowers its clocks under sustained load (recorded by the noise study).
+- Whether the GPU lowers its clocks under sustained load (recorded by the noise study).
 - The certified cascade's guarantee target, pending the advisor.

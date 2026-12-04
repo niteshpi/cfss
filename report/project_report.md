@@ -47,12 +47,12 @@ For one GEMM kernel, six schedule knobs already give 1,440 configurations, and t
 
 - **Schedules:** BLOCK_M × BLOCK_N × BLOCK_K × num_warps × num_stages × GROUP_M = 1,440 configurations.
 - **Shapes:** 78 GEMM shapes in five families: square, LLM projections, random aligned, non-aligned and skinny decode. Split into 36 train, 4 validation, 20 calibration, 6 recalibration and 12 test. Non-aligned and skinny decode are held out for testing.
-- **Measurement:** FP16 inputs, FP32 accumulation, on an NVIDIA RTX 4000 SFF Ada (UW–Madison Euler cluster). Correctness against `torch.matmul` in FP32 (tolerance 1e-2); 10 warm-up and 50 timed runs with CUDA events and an L2 flush between runs.
+- **Measurement:** FP16 inputs, FP32 accumulation, on an NVIDIA RTX 4000 Ada, the full-size card (UW–Madison Euler cluster). Correctness against `torch.matmul` in FP32 (tolerance 1e-2); 10 warm-up and 50 timed runs with CUDA events and an L2 flush between runs.
 - **Baselines:** cuBLAS, the Triton tutorial's autotune list, the best single configuration, Triton's built-in pruning, and a tritonBLAS-style analytic pick.
 
 ## 6. Progress
 
-### Phase 1a: setup (in progress)
+### Phase 1a: setup (done)
 
 Built:
 
@@ -73,18 +73,25 @@ First results. Compiler data comes from compiling all 1,440 configurations on a 
     - R3 (registers): rejects 240 configurations, all of which really spill; it catches 240 of the 392 spilling configurations.
 - **No configuration failed to compile**, so verifier misses can only come from launch limits.
 
-Remaining in phase 1a: a timing smoke test on Euler (6 configurations × 2 shapes), which closes the phase.
+Timing smoke test (6 configurations × 2 shapes, full-size RTX 4000 Ada), which closed the phase: all launches correct; the one refused launch was the configuration R1 rejected; the configuration R3 rejects runs but is 6.4× slower than the best on 1024³ and 19× on 999³; on 1024³ the best Triton configuration is 1.14× faster than cuBLAS. Details: `results/processed/smoke_rtx4000ada.md`.
 
-### Phase 1b: verifier and dataset (in progress)
+The Slurm name `rtx4000ada` turned out to cover two cards (full-size and a 70 W SFF version), so measurement jobs are pinned to the full-size card on euler03 and euler04.
 
-Built:
+### Phase 1b: verifier and dataset (pilot done; full sweep pending)
 
-- Schedules written as MLIR text in generic form and read back; xDSL parses them (`mlir/emit.py`).
-- An analysis of measured sweeps (`scripts/analyze_sweep.py`): verifier accuracy, correctness, best configuration against cuBLAS, and noise.
-- A methodology draft (`report/methodology.md`), including how verifier accuracy is scored. Validity rules (shared memory, threads, tile size) are judged against launches; performance rules (registers) by whether they ever reject a near-best configuration.
-- A pilot set of 18 shapes covering every split, and a noise study (5 points × 3 shapes × 30 repeats).
+Built: schedules as MLIR text that xDSL parses (`mlir/emit.py`); a sweep analysis (`scripts/analyze_sweep.py`); a methodology draft (`report/methodology.md`); a GPU-model check at job start, because the Slurm name `rtx4000ada` covers two cards mixed within nodes.
 
-Running: the pilot sweep (18 shapes × 1,440 configurations) and the noise study on the RTX 4000 Ada. The full 78-shape sweep needs a Slurm account on `research`.
+**Pilot results** (18 shapes × 1,440 configurations = 25,920 points, full-size RTX 4000 Ada; details in `results/processed/pilot_summary.md`):
+
+- **All 20,304 launches were correct**, and 5,616 launches were refused (shared memory over the limit).
+- **Verifier, validity rules (H4):** the 5,616 configurations R1 rejected are exactly the 5,616 refused launches. No false rejects and no misses: false-reject rate 0%, catch rate 100%.
+- **Verifier and the best configuration:** the verifier rejects 31% of all points, yet never rejects the fastest configuration for any shape, and no rejected configuration is within 3% of the best. Rejected configurations that still launch (2,416, almost all R3) are 2.1× to 10.7× (median) slower than the best.
+- **Tuning headroom:** the median configuration is about 2–4× slower than the best on most shapes, and the worst up to 208× (non-aligned shapes). The best single configuration for all shapes (m128_n128_k32, 4 warps, 4 stages) is 1.07× slower than per-shape tuning on geometric mean and up to 1.47× on its worst shape.
+- **Against cuBLAS:** the best Triton configuration is faster on 14 of 18 shapes (by more than 2%), within 2% on 2, and slower on the 2 non-aligned shapes. Geometric mean: 1.11× faster on the 16 aligned shapes, 0.88× on the non-aligned ones.
+- **Noise:** 30 repeats of 15 points; median coefficient of variation 0.14%. The largest spread (5%) is on the smallest shape (about 40 µs per run), where the timer's resolution (about 0.5 µs) matters. Differences above about 1% are real on all but the smallest shape.
+- **Second card:** the same 9,000 points on the 70 W RTX 4000 SFF Ada are 1.26× slower (median), but configurations rank almost identically (per-shape Spearman ρ median 0.997, minimum 0.941); using the SFF card's best configuration on the full-size card costs at most 2.8%.
+
+Remaining in phase 1b: the full 78-shape sweep (needs a Slurm account on `research`), then freezing the benchmark.
 
 ### Phase 1c: models and search
 

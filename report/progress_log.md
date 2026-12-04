@@ -51,7 +51,7 @@ What was done in each phase, what changed along the way, and why. Newest entries
 
 - **Plan:** all measurements on an A100.
 - **Problem:** the account has no Slurm account association, so `research` jobs run at very low priority (about 104). An A100 probe was estimated to start a week later; RTX A4500 and RTX 4000 Ada jobs had no estimated start.
-- **Change:** the RTX 4000 SFF Ada became the main GPU. It is the only model on both `research` and `instruction` (where jobs start immediately), and the most numerous (48). A100 and H100 are kept for cross-GPU experiments in phase 1d.
+- **Change:** the RTX 4000 Ada (`gpu:rtx4000ada`) became the main GPU. It is the only model on both `research` and `instruction` (where jobs start immediately), and the most numerous (48). A100 and H100 are kept for cross-GPU experiments in phase 1d.
 - **Open:** a Slurm account for `research`, needed for the full sweep.
 
 ### First GPU probe
@@ -65,6 +65,34 @@ What was done in each phase, what changed along the way, and why. Newest entries
 - **Original:** 10 warmup and 50 timed runs per point.
 - **Problem:** slow configurations (for example, spilling ones) would take seconds per point and not fit in 40-minute jobs.
 - **Change:** at most 10 warmup and 50 timed runs, at least 5 timed, within about 25 ms of warmup and 150 ms of timed runs per point. Fast kernels still get 50 runs.
+
+### Timing smoke test: phase 1a closed
+
+- 6 configurations × 2 shapes plus cuBLAS, in 0.3 minutes. All 13 launches correct; the one refused launch was R1's rejection. The same configuration runs on the odd shape, as R1 predicts. The configuration R3 rejects runs but is 6.4× (aligned) and 19× (odd) slower than the best. On 1024³ the best Triton configuration is 1.14× faster than cuBLAS.
+- **Problem:** the cuBLAS row for 1024³ used only 5 timed runs, because cuBLAS's one-time setup was counted in the run-time estimate that sets the number of repetitions.
+- **Change:** one untimed call before the estimate.
+
+### Two cards behind one Slurm name
+
+- **Found:** the probe ran on an RTX 4000 SFF Ada (euler01, 70 W) and the smoke test on a full-size RTX 4000 Ada (euler03). Both are `gpu:rtx4000ada` in Slurm, but their timings are not comparable.
+- **Change:** the main GPU is the full-size card on euler03 and euler04; jobs on `instruction` exclude euler01 and euler02, and the sweep refuses to add rows from a different GPU model to an existing results file.
+
+### Cards are mixed within a node
+
+- **Found:** the first pilot run landed 4 of its 8 shards on RTX 4000 SFF Ada cards, and the noise study too, all on nodes that also have full-size cards (euler04 has both). Pinning by node is not enough.
+- **Change:** every measurement job checks its GPU's name at startup and exits at once on the wrong card (`--require-device`, default the full-size RTX 4000 Ada); such jobs are resubmitted. The 4 SFF shards are kept aside as a same-configuration comparison between the two cards, not mixed into the main dataset.
+
+### Pilot results
+
+- 25,920 points (18 shapes × 1,440 configurations) on the full-size card, in 8 parallel jobs of about 16 minutes each. All launches correct.
+- The verifier's shared-memory rule predicted every refused launch and no others (0 false rejects, 0 misses), and the verifier never rejected the fastest configuration for any shape. This is the first measured result for H4.
+- The best Triton configuration beats cuBLAS on 14 of 18 shapes but loses on the 2 non-aligned ones, which compile to an unpipelined kernel.
+- Noise is small (median CV 0.14%), except on the smallest shape, where the CUDA-event timer's resolution (about 0.5 µs) is about 1% of a run.
+- The 4 shards that landed on the SFF card gave a cross-card comparison for free: 1.26× slower, but nearly the same ranking of configurations.
+
+### Where results belong
+
+- The pilot sweep runs on 1a's measurement code, but its data and analysis are 1b's output, so they go on the `phase-1b` branch; `phase-1a` is closed once its gate is met.
 
 ## Phase 1b: verifier and dataset
 
