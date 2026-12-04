@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics as st
 import sys
 from collections import defaultdict
@@ -112,7 +113,89 @@ def noise(rows: list[dict]) -> list[dict]:
     return out
 
 
-def report(rows: list[dict], noise_rows: list[dict]) -> str:
+def times_by_shape(rows: list[dict]) -> dict[str, dict[str, float]]:
+    out: dict[str, dict[str, float]] = defaultdict(dict)
+    for r in rows:
+        if r["config"] != "cublas" and r["launched"] and r.get("correct"):
+            out[r["shape"]][r["config"]] = r["timing"]["median_ms"]
+    return out
+
+
+def headroom(rows: list[dict]) -> dict[str, dict]:
+    """Per shape: how much slower the median and the worst launched config are than the best."""
+    out = {}
+    for shape, d in times_by_shape(rows).items():
+        v = sorted(d.values())
+        out[shape] = {"n": len(v), "median_over_best": st.median(v) / v[0], "worst_over_best": v[-1] / v[0]}
+    return out
+
+
+def best_fixed_config(rows: list[dict]) -> dict:
+    """The single config, valid on every shape, with the lowest geometric-mean slowdown vs each shape's best."""
+    by = times_by_shape(rows)
+    common = set.intersection(*(set(d) for d in by.values())) if by else set()
+    if not common:
+        return {}
+
+    def slow(c, s):
+        return by[s][c] / min(by[s].values())
+
+    def gm(c):
+        return math.exp(st.mean(math.log(slow(c, s)) for s in by))
+
+    best = min(common, key=gm)
+    return {"config": best, "geomean_slowdown": gm(best),
+            "worst_slowdown": max(slow(best, s) for s in by), "valid_on_all": len(common)}
+
+
+def rejected_slowdown(rows: list[dict]) -> dict:
+    """For configs the verifier rejects but that launch and run correctly: how slow are they?"""
+    by = times_by_shape(rows)
+    sl = [r["timing"]["median_ms"] / min(by[r["shape"]].values()) for r in rows
+          if r["config"] != "cublas" and r["launched"] and r.get("correct") and r["verifier"]["rejects"]]
+    if not sl:
+        return {"n": 0}
+    return {"n": len(sl), "min": min(sl), "median": st.median(sl)}
+
+
+def _ranks(xs: list[float]) -> list[int]:
+    order = sorted(range(len(xs)), key=lambda i: xs[i])
+    r = [0] * len(xs)
+    for k, i in enumerate(order):
+        r[i] = k
+    return r
+
+
+def spearman(a: list[float], b: list[float]) -> float:
+    n = len(a)
+    if n < 2:
+        return float("nan")
+    ra, rb = _ranks(a), _ranks(b)
+    return 1 - 6 * sum((x - y) ** 2 for x, y in zip(ra, rb)) / (n * (n * n - 1))
+
+
+def compare_devices(rows_a: list[dict], rows_b: list[dict]) -> dict:
+    """Same (shape, config) points measured on two GPUs: speed ratio and whether rankings agree."""
+    a, b = times_by_shape(rows_a), times_by_shape(rows_b)
+    ratios, rhos, same_best, loss = [], [], 0, []
+    for shape in sorted(set(a) & set(b)):
+        keys = sorted(set(a[shape]) & set(b[shape]))
+        if len(keys) < 2:
+            continue
+        ta, tb = [a[shape][k] for k in keys], [b[shape][k] for k in keys]
+        ratios += [y / x for x, y in zip(ta, tb)]
+        rhos.append(spearman(ta, tb))
+        best_a, best_b = min(keys, key=lambda k: a[shape][k]), min(keys, key=lambda k: b[shape][k])
+        same_best += best_a == best_b
+        loss.append(a[shape][best_b] / a[shape][best_a])
+    q = sorted(ratios)
+    return {"points": len(ratios), "shapes": len(rhos), "ratio_median": st.median(q),
+            "ratio_p10": q[len(q) // 10], "ratio_p90": q[9 * len(q) // 10],
+            "rho_median": st.median(rhos), "rho_min": min(rhos), "same_best": same_best,
+            "loss_median": st.median(loss), "loss_worst": max(loss)}
+
+
+def report(rows: list[dict], noise_rows: list[dict], other: list[dict] | None = None) -> str:
     triton, cublas = split_rows(rows)
     lines = ["# Sweep summary", ""]
     shapes = sorted({r["shape"] for r in triton})
@@ -137,6 +220,22 @@ def report(rows: list[dict], noise_rows: list[dict]) -> str:
               f"- Rejected configs within 3% of the best: {p['near_best_rejected']} "
               f"(by rule: {p['near_best_rejected_by_rule'] or 'none'})",
               f"- Worst slowdown from searching only verifier-accepted configs: {worst:.3f}x", ""]
+
+    rs = rejected_slowdown(triton)
+    if rs["n"]:
+        lines += [f"- Rejected configs that still launch ({rs['n']}, mostly R3: they spill) are "
+                  f"{rs['min']:.2f}x to {rs['median']:.1f}x (median) slower than the best for their shape.", ""]
+
+    hr = headroom(triton)
+    fixed = best_fixed_config(triton)
+    lines += ["## Tuning headroom", "",
+              "| Shape | Launched configs | Median config / best | Worst config / best |", "| --- | --- | --- | --- |"]
+    lines += [f"| {s} | {h['n']} | {h['median_over_best']:.2f}x | {h['worst_over_best']:.1f}x |"
+              for s, h in sorted(hr.items())]
+    if fixed:
+        lines += ["", f"Best single config for all shapes: {fixed['config']} "
+                  f"({fixed['geomean_slowdown']:.3f}x slower than per-shape tuning on geometric mean, "
+                  f"{fixed['worst_slowdown']:.2f}x on its worst shape; {fixed['valid_on_all']} configs run on every shape).", ""]
 
     best = best_per_shape(triton)
     lines += ["## Best Triton config vs cuBLAS", "",
@@ -164,6 +263,18 @@ def report(rows: list[dict], noise_rows: list[dict]) -> str:
         if nz:
             lines += ["", f"Median CV {st.median(n['cv'] for n in nz):.2%}; "
                       f"worst range {max(n['range_pct'] for n in nz):.2%}."]
+    if other:
+        c = compare_devices(triton, [r for r in other if r["config"] != "cublas"])
+        dev_a = sorted({r.get("device", "?") for r in triton})
+        dev_b = sorted({r.get("device", "?") for r in other})
+        lines += ["", "## Same points on a second GPU", "",
+                  f"{dev_b} against {dev_a}: {c['points']} points over {c['shapes']} shapes.", "",
+                  f"- Time on the second GPU / time on the first: median {c['ratio_median']:.2f}x "
+                  f"(p10 {c['ratio_p10']:.2f}x, p90 {c['ratio_p90']:.2f}x)",
+                  f"- Per-shape Spearman rank correlation of configs: median {c['rho_median']:.3f}, minimum {c['rho_min']:.3f}",
+                  f"- Same fastest config on both GPUs: {c['same_best']} of {c['shapes']} shapes",
+                  f"- Using the second GPU's best config on the first: median slowdown {c['loss_median']:.3f}x, "
+                  f"worst {c['loss_worst']:.3f}x"]
     return "\n".join(lines) + "\n"
 
 
@@ -171,9 +282,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+", type=Path)
     ap.add_argument("--noise", nargs="*", type=Path, default=[])
+    ap.add_argument("--compare", nargs="*", type=Path, default=[],
+                    help="the same points measured on a second GPU")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args()
-    text = report(load(args.files), load(args.noise) if args.noise else [])
+    text = report(load(args.files), load(args.noise) if args.noise else [],
+                  load(args.compare) if args.compare else None)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(text)

@@ -3,7 +3,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from analyze_sweep import noise, performance_audit, report, validity_audit  # noqa: E402
+from analyze_sweep import (best_fixed_config, compare_devices, headroom, noise,  # noqa: E402
+                           performance_audit, report, spearman, validity_audit)
 
 
 def row(shape, cfg, ms=None, errors=(), launched=True, correct=True, repeat=0):
@@ -45,3 +46,19 @@ def test_noise_cv():
 def test_report_renders():
     text = report(ROWS, [])
     assert "False-reject rate" in text and "| s | train | a |" in text
+
+
+def test_headroom_and_fixed_config():
+    rows = [row("s", "a", 1.0), row("s", "b", 2.0), row("t", "a", 3.0), row("t", "b", 1.5)]
+    assert headroom(rows)["s"]["worst_over_best"] == 2.0
+    f = best_fixed_config(rows)
+    assert f["config"] in {"a", "b"} and abs(f["geomean_slowdown"] - 2 ** 0.5) < 1e-9
+
+
+def test_spearman_and_device_comparison():
+    assert spearman([1, 2, 3], [10, 20, 30]) == 1.0
+    assert spearman([1, 2, 3], [30, 20, 10]) == -1.0
+    a = [row("s", c, t) for c, t in [("x", 1.0), ("y", 2.0), ("z", 3.0)]]
+    b = [row("s", c, t) for c, t in [("x", 1.2), ("y", 2.4), ("z", 3.6)]]
+    c = compare_devices(a, b)
+    assert c["same_best"] == 1 and abs(c["ratio_median"] - 1.2) < 1e-9 and c["rho_median"] == 1.0
