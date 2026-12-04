@@ -103,7 +103,7 @@ Results are reported with medians and 95% bootstrap confidence intervals. Only m
 
 ## Status
 
-Phase 1a done: the schedule space and shape set, the Triton GEMM kernel, a stage-by-stage offline compiler (stage times, TTGIR, shared memory, registers, spills without a GPU), the static verifier R1–R5, and resumable time-capped measurement with a cuBLAS baseline. On the main GPU (full-size RTX 4000 Ada on Euler) the kernel is correct, the offline compile matches the GPU's exactly, the verifier's verdicts match real launches, and timing works (`results/processed/`). Next: phase 1b, the measured dataset and the verifier's accuracy.
+Phase 1a done: tools to compile, verify and measure the Triton GEMM, proven on the GPU. Phase 1b pilot done: 25,920 measured points (18 shapes × 1,440 configs) on the full-size RTX 4000 Ada. The verifier's shared-memory rule predicted every refused launch and no others, and the verifier never rejected the fastest config for any shape; the best Triton config beats cuBLAS on 14 of 18 shapes. Summary: `results/processed/pilot_summary.md`. Next: the full 78-shape sweep (needs a Slurm account on Euler's `research` partition), then phase 1c.
 
 ## Setup
 
@@ -165,13 +165,22 @@ sbatch -p instruction --exclude=euler01,euler02 -t 0:40:00 --gres=gpu:1 --array=
 sbatch -p instruction --exclude=euler01,euler02 -t 0:40:00 --gres=gpu:1 slurm/noise.sbatch
 ```
 
+**Summarize results** (verifier accuracy, correctness, headroom, best config vs cuBLAS, noise, and optionally the same points on a second GPU). Writes a markdown report:
+
+```
+python scripts/analyze_sweep.py results/raw/measure_pilot_all_s*of8.jsonl \
+    --noise results/raw/measure_noise_noise_s0of1.jsonl \
+    --compare results/raw/sff/measure_pilot_all_s*of8.jsonl \
+    --out results/processed/pilot_summary.md
+```
+
 **Check a results file** (rows, duplicates, launches, correctness, GPU model; run after `source slurm/env.sh`):
 
 ```
 python -m src.sweep --check results/raw/measure_smoke_smoke_s0of1.jsonl
 ```
 
-Job output goes to `logs/<name>_<jobid>.out` and `.err`. `--exclude=euler01,euler02` keeps jobs on the full-size RTX 4000 Ada nodes (see `ENV.md`). On a local GPU, the same programs run directly, for example `python scripts/probe_kernel.py --gpu rtx3060` or `python -m src.sweep --shapes smoke --configs smoke`.
+Job output goes to `logs/<name>_<jobid>.out` and `.err`. The Slurm name `rtx4000ada` covers two cards, mixed even within one node, so measurement jobs check their GPU at startup and exit at once on the wrong card (`--require-device`, default the full-size RTX 4000 Ada; see `ENV.md`): resubmit such a job, for example `--array=<shard>`. `--exclude=euler01,euler02` lowers the chance of landing on the 70 W SFF card. On a local GPU, the same programs run directly, for example `python scripts/probe_kernel.py --gpu rtx3060` or `python -m src.sweep --shapes smoke --configs smoke`.
 
 ## Key references
 

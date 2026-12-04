@@ -30,7 +30,7 @@ srun -p research --gres=gpu:rtx4000ada:1 -t 01:00:00 --pty bash
 
 ## Access and limits
 
-| Partition | Time limit | Priority tier | Our access |
+| Partition | Time limit | Priority tier | Access |
 | --- | --- | --- | --- |
 | `research` | 16 days 16 h | 200 | Jobs accepted but wait at `Priority`: the account has no Slurm account association (`sshare` is empty), so priority is about 104. A100 estimate was a week; RTX A4500 and Ada gave no estimate |
 | `interactive` | 16 days 16 h | 100 | Lower tier than `research`; not useful |

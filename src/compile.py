@@ -1,7 +1,7 @@
 """Stage-by-stage Triton compile for one (config, shape variant), no GPU needed.
 
 Triton lowers a kernel through ttir -> ttgir -> llir -> ptx -> cubin. This
-module runs those stages one at a time so we can:
+module runs those stages one at a time in order to:
 
   * time each stage (cascade question C3: which stage earns its cost),
   * stop after any stage (e.g. after TTGIR, for cascade stage 1),

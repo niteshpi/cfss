@@ -2,10 +2,10 @@
 
 Job scripts for Euler, following the course conventions (`Assignments/general/slurm_usage.md` in tsung-wei-huang/repo759):
 
-- Submit with `sbatch slurm/<script>`; never run our programs on the login node (installing packages and querying Slurm there is fine).
+- Submit with `sbatch slurm/<script>`; never run programs on the login node (installing packages and querying Slurm there is fine).
 - Request only what the job uses: one GPU and one core for GPU jobs, several cores and no GPU for the CPU compile sweep.
 - Output and errors go to `logs/<name>_%j.out` / `.err`.
-- Our work runs on the `research` partition. Until the account is added to a Slurm account, `research` jobs wait at low priority; short checks (probes, tests) run on `instruction`, which has the same RTX 4000 Ada GPUs (45-minute limit, meant for coursework, so no long sweeps there).
+- Measurement jobs run on the `research` partition. Until the account is added to a Slurm account, `research` jobs wait at low priority; short checks (probes, tests) run on `instruction`, which has the same RTX 4000 Ada GPUs (45-minute limit, meant for coursework, so no long sweeps there).
 - Pin the GPU model with `--gres=gpu:<type>:1` (`a100`, `h100`, `rtxa4500`, `rtx4000ada`); `--constraint=ampere` alone would mix A100 and A4500.
 
 | Script | Resources | What it does |
