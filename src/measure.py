@@ -103,6 +103,7 @@ def time_fn(fn, flush: L2Flush, p: Protocol) -> dict:
     import torch
 
     s, e = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+    fn()  # untimed first call, so one-time setup (e.g. cuBLAS init) is not in the estimate
     flush()
     s.record()
     fn()
