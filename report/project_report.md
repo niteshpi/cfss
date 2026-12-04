@@ -23,7 +23,7 @@ For one GEMM kernel, six schedule knobs already give 1,440 configurations, and t
 | **CAKE** (Ye et al., NVIDIA/CMU, arXiv 2608.12629, 2026) | Agents write a typed schedule IR; a verifier and a calibrated cost model filter candidates before GPU runs; recurring failures become new verifier rules, merged by a human | Measures the verifier's error rates and ablates each part, which CAKE does not report |
 | **Triton** (Tillet, Kung and Cox, MAPL 2019) | Tile-level language and compiler for GPU kernels | The system under study: its knobs form the search space and its compile stages provide the feedback |
 | **Ansor** (Zheng et al., OSDI 2020) | Learned cost model ranks sampled tensor programs before measuring them | Same "model ranks, GPU confirms" idea; Ansor's model never sees compiler outputs |
-| **Hardware-Aware Features for CUTLASS Kernel Selection** (Chandran et al., arXiv 2609.35587, 2026) | Adds statically estimated hardware behavior to config features; cuts selection regret by up to 40% on held-out shapes | Closest prior work. We compare compiler-*reported* features against such *estimated* ones (hypothesis H1) |
+| **Hardware-Aware Features for CUTLASS Kernel Selection** (Chandran et al., arXiv 2609.35587, 2026) | Adds statically estimated hardware behavior to config features; cuts selection regret by up to 40% on held-out shapes | Closest prior work. This project compares compiler-*reported* features against such *estimated* ones (hypothesis H1) |
 | **tritonBLAS** (Swann et al., AMD, arXiv 2512.04226, 2025) | Analytic model picks Triton GEMM configs with no tuning; about 95% of exhaustive search on AMD GPUs | A strong baseline: a learned model has to beat a good formula |
 
 ## 4. Approach

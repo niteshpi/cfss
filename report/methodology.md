@@ -42,7 +42,7 @@ Collected offline on CPU for every configuration and shape variant (`src/compile
 The verifier's rules play two roles, so they are scored two ways:
 
 - **Validity** (R1 shared memory, R2 threads, R4 dot tile size). Ground truth is the launch. A *false reject* is a configuration rejected by a validity rule that launches and runs correctly. A *miss* is a configuration accepted by the validity rules that fails to launch or gives a wrong result. H4 targets: false-reject rate under 2%, catch rate at least 80%.
-- **Performance** (R3 accumulator registers, and all rules together). A configuration can launch and still be a poor choice. The cost of a rejection is judged by the search: the verifier *loses the winner* on a shape if its fastest correct configuration is rejected, and we report how many rejected configurations are within 3% of the best, and the slowdown from searching only accepted configurations.
+- **Performance** (R3 accumulator registers, and all rules together). A configuration can launch and still be a poor choice. The cost of a rejection is judged by the search: the verifier *loses the winner* on a shape if its fastest correct configuration is rejected, and the report gives how many rejected configurations are within 3% of the best, and the slowdown from searching only accepted configurations.
 
 ## Noise
 

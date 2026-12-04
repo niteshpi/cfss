@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-time conda env setup on Euler (installing packages on the login node is fine;
-# running our programs there is not). Usage: bash scripts/setup_env.sh [cu132|cu128]
+# running programs there is not). Usage: bash scripts/setup_env.sh [cu132|cu128]
 set -eo pipefail
 CUDA_TAG="${1:-cu132}"   # use cu128 if the driver on the GPU nodes is older than 580
 module load conda/miniforge

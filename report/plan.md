@@ -75,13 +75,15 @@ Delivers: agents that use, then improve, the verifier and cost model, scored aga
 
 ## Risks
 
-| Risk | Why it matters | What we do |
-| --- | --- | --- |
-| No Slurm account, so `research` jobs barely start | The full sweep needs many GPU-hours | Ask to be added to the group's account; meanwhile short jobs on `instruction` (same GPU model) |
-| Small 70 W GPU lowers clocks under load | Timing noise | Noise study in 1b; record clocks in the first batch job |
-| Triton changes version | Compile results and verifier calibration may shift | Euler has Triton 3.9.0, the version used so far; pin it until the freeze |
-| Full sweep takes too long | 112,320 points, about 1.6x the original plan | Estimate from the first batch job; trim calibration shapes or the space before the freeze |
-| Stopping Triton after TTGIR breaks in a new version | Cascade stage 1 needs it | Already works on CPU; fall back to a two-level cascade |
-| Too few calibration shapes for the guarantee | Each shape is one calibration point | Keep all 20 through the freeze |
-| Cascade savings only in cold starts | Compile features do not depend on the shape | State the cold-start scenario in the methodology |
-| Tolerance-based correctness can hide bugs | 1e-2 tolerance on fp32 reference | Varied inputs; stated as a limitation |
+Status labels: `open`, `watching`, `mitigated`, `closed` (left blank until reviewed).
+
+| Risk | Why it matters | Mitigation | Status |
+| --- | --- | --- | --- |
+| No Slurm account, so `research` jobs barely start | The full sweep needs many GPU-hours | Ask to be added to the group's account; meanwhile short jobs on `instruction` (same GPU model) |  |
+| Small 70 W GPU lowers clocks under load | Timing noise | Noise study in 1b; record clocks in the first batch job |  |
+| Triton changes version | Compile results and verifier calibration may shift | Euler has Triton 3.9.0, the version used so far; pin it until the freeze |  |
+| Full sweep takes too long | 112,320 points, about 1.6x the original plan | Estimate from the first batch job; trim calibration shapes or the space before the freeze |  |
+| Stopping Triton after TTGIR breaks in a new version | Cascade stage 1 needs it | Already works on CPU; fall back to a two-level cascade |  |
+| Too few calibration shapes for the guarantee | Each shape is one calibration point | Keep all 20 through the freeze |  |
+| Cascade savings only in cold starts | Compile features do not depend on the shape | State the cold-start scenario in the methodology |  |
+| Tolerance-based correctness can hide bugs | 1e-2 tolerance on fp32 reference | Varied inputs; stated as a limitation |  |
