@@ -22,7 +22,7 @@ Gate: a correct, timed GEMM on Euler, and the partial-compile (TTGIR) check.
 - [x] GPU probe on the RTX 4000 Ada: all launched configs correct, offline compile matches the GPU exactly, verifier verdicts match launches
 - [ ] Slurm account for the `research` partition (none yet; short jobs run on `instruction`)
 - [x] Compile sweep for sm_89, aligned: 1,440 configs, verifier rejects 472 with no false rejects or misses
-- [ ] Compile sweep for sm_89, non-aligned and decode variants
+- [x] Compile sweep for sm_89, non-aligned and decode variants: no compile errors; verifier R1 has no false rejects or misses at any GPU's limit, and every R3 rejection spills (`results/processed/compile_sm89_summary.md`)
 - [x] Measurement of one (shape, config) point: correctness, timing, L2 flush (`src/measure.py`)
 - [x] Resumable measurement sweep, split into parallel jobs (`src/sweep.py`, `slurm/sweep.sbatch`)
 - [x] Timing smoke test on Euler (6 configs × 2 shapes): all launches correct, R1's refusal confirmed, best Triton config 1.14× faster than cuBLAS on 1024³ (`results/processed/smoke_rtx4000ada.md`)
