@@ -91,6 +91,22 @@ def done_keys(path: Path) -> set:
     return keys
 
 
+def devices_in(path: Path) -> set[str]:
+    """GPU names recorded in an existing results file."""
+    if not path.exists():
+        return set()
+    out = set()
+    with open(path) as f:
+        for line in f:
+            try:
+                d = json.loads(line).get("device")
+            except json.JSONDecodeError:
+                continue
+            if d:
+                out.add(d)
+    return out
+
+
 def check(path: Path) -> None:
     """Report rows, duplicates, launch failures and correctness for a JSONL file."""
     rows, bad = [], 0
@@ -106,6 +122,7 @@ def check(path: Path) -> None:
     print(f"  shapes {len({r['shape'] for r in rows})}, configs {len({r['config'] for r in rows})}")
     print(f"  launched {len(launched)}, refused {len(rows) - len(launched)}, "
           f"incorrect {sum(1 for r in launched if r.get('correct') is False)}")
+    print(f"  devices {sorted({r.get('device', '?') for r in rows})}, hosts {sorted({r.get('host', '?') for r in rows})}")
 
 
 def main() -> None:
@@ -139,6 +156,10 @@ def main() -> None:
             if (s.name, c.id, r) not in done]
     meta = {"host": socket.gethostname(), "device": torch.cuda.get_device_name(),
             "torch": torch.__version__, "triton": __import__("triton").__version__}
+    earlier = devices_in(out)
+    if earlier and earlier != {meta["device"]}:
+        raise SystemExit(f"{out} was measured on {sorted(earlier)}, but this job has "
+                         f"{meta['device']!r}; refusing to mix GPU models in one dataset")
     print(f"{len(done)} rows done, {len(todo)} to measure -> {out}", flush=True)
     print(f"{meta}", flush=True)
 

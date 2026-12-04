@@ -8,7 +8,8 @@
 
 # Noise study: the same few (shape, config) points measured 30 times each, to
 # see how much timings vary from run to run on the main GPU.
-#   sbatch -p instruction -t 0:40:00 --gres=gpu:1 slurm/noise.sbatch
+#   sbatch -p instruction --exclude=euler01,euler02 -t 0:40:00 --gres=gpu:1 slurm/noise.sbatch
+#   (lands on euler03/euler04: the full-size RTX 4000 Ada)
 set -eo pipefail
 source slurm/env.sh
 nvidia-smi --query-gpu=clocks.sm,clocks.max.sm,power.draw,temperature.gpu --format=csv || true

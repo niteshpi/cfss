@@ -3,7 +3,7 @@ from collections import Counter
 
 import pytest
 
-from src.sweep import done_keys, select_configs, select_shapes
+from src.sweep import devices_in, done_keys, select_configs, select_shapes
 
 
 def test_pilot_covers_every_split_with_18_shapes():
@@ -48,3 +48,11 @@ def test_resume_skips_written_rows_and_cut_lines(tmp_path):
     p.write_text("".join(json.dumps(r) + "\n" for r in rows) + '{"shape": "sq_2')
     assert done_keys(p) == {("sq_256", "m16_n32_k32_w2_s2_g1", 0), ("sq_256", "cublas", 0)}
     assert done_keys(tmp_path / "missing.jsonl") == set()
+
+
+def test_devices_recorded_in_file(tmp_path):
+    p = tmp_path / "m.jsonl"
+    p.write_text(json.dumps({"shape": "a", "config": "b", "device": "NVIDIA RTX 4000 Ada Generation"}) + "\n"
+                 + json.dumps({"shape": "a", "config": "c", "device": "NVIDIA RTX 4000 Ada Generation"}) + "\n")
+    assert devices_in(p) == {"NVIDIA RTX 4000 Ada Generation"}
+    assert devices_in(tmp_path / "none.jsonl") == set()

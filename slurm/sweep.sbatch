@@ -10,10 +10,15 @@
 # array task measures one shard of the configs on every chosen shape.
 # Resumable: submit the same command again to continue unfinished shards.
 #
+# The rtx4000ada name covers two cards. The main GPU is the full-size RTX 4000
+# Ada (euler03, euler04); euler01 has the 70 W SFF card. On instruction
+# (euler01-04) exclude euler01 and euler02 so jobs land on euler03/euler04.
+# The sweep refuses to add rows from a different GPU model to an existing file.
+#
 #   Pilot on instruction (45 min limit), 8 shards:
-#     sbatch -p instruction -t 0:40:00 --gres=gpu:1 --array=0-7 slurm/sweep.sbatch pilot 8
+#     sbatch -p instruction --exclude=euler01,euler02 -t 0:40:00 --gres=gpu:1 --array=0-7 slurm/sweep.sbatch pilot 8
 #   Timing smoke test (one task):
-#     sbatch -p instruction -t 0:15:00 --gres=gpu:1 slurm/sweep.sbatch smoke 1 smoke
+#     sbatch -p instruction --exclude=euler01,euler02 -t 0:15:00 --gres=gpu:1 slurm/sweep.sbatch smoke 1 smoke
 set -eo pipefail
 SHAPES="${1:-pilot}"
 NSHARDS="${2:-8}"
