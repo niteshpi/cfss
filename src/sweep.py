@@ -133,6 +133,8 @@ def main() -> None:
     ap.add_argument("--nshards", type=int, default=1)
     ap.add_argument("--repeats", type=int, default=1, help="measure each point this many times")
     ap.add_argument("--no-cublas", action="store_true", help="skip the cuBLAS baseline rows")
+    ap.add_argument("--require-device", default=None,
+                    help="exit at once unless the GPU's name is exactly this (one model per dataset)")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--check", type=Path, default=None, help="summarize a JSONL file and exit")
     args = ap.parse_args()
@@ -156,6 +158,9 @@ def main() -> None:
             if (s.name, c.id, r) not in done]
     meta = {"host": socket.gethostname(), "device": torch.cuda.get_device_name(),
             "torch": torch.__version__, "triton": __import__("triton").__version__}
+    if args.require_device and meta["device"] != args.require_device:
+        raise SystemExit(f"this job got {meta['device']!r}, not {args.require_device!r}; "
+                         "resubmit it to land on the right card")
     earlier = devices_in(out)
     if earlier and earlier != {meta["device"]}:
         raise SystemExit(f"{out} was measured on {sorted(earlier)}, but this job has "

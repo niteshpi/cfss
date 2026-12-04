@@ -14,6 +14,7 @@ set -eo pipefail
 source slurm/env.sh
 nvidia-smi --query-gpu=clocks.sm,clocks.max.sm,power.draw,temperature.gpu --format=csv || true
 
-python -m src.sweep --shapes noise --configs noise --repeats 30 --no-cublas
+python -m src.sweep --shapes noise --configs noise --repeats 30 --no-cublas \
+    --require-device "${CFSS_GPU:-NVIDIA RTX 4000 Ada Generation}"
 
 nvidia-smi --query-gpu=clocks.sm,clocks.max.sm,power.draw,temperature.gpu --format=csv || true

@@ -10,10 +10,12 @@
 # array task measures one shard of the configs on every chosen shape.
 # Resumable: submit the same command again to continue unfinished shards.
 #
-# The rtx4000ada name covers two cards. The main GPU is the full-size RTX 4000
-# Ada (euler03, euler04); euler01 has the 70 W SFF card. On instruction
-# (euler01-04) exclude euler01 and euler02 so jobs land on euler03/euler04.
-# The sweep refuses to add rows from a different GPU model to an existing file.
+# The rtx4000ada name covers two cards, mixed even within one node: the
+# full-size RTX 4000 Ada (the main GPU) and the 70 W RTX 4000 SFF Ada. Each
+# job checks its GPU's name at startup and exits at once if it is the wrong
+# card (override with CFSS_GPU); resubmit such a job. Excluding euler01 and
+# euler02 lowers the chance of an SFF card. The sweep also refuses to add rows
+# from a different GPU model to an existing results file.
 #
 #   Pilot on instruction (45 min limit), 8 shards:
 #     sbatch -p instruction --exclude=euler01,euler02 -t 0:40:00 --gres=gpu:1 --array=0-7 slurm/sweep.sbatch pilot 8
@@ -26,4 +28,5 @@ CONFIGS="${3:-all}"
 SHARD="${SLURM_ARRAY_TASK_ID:-0}"
 source slurm/env.sh
 
-python -m src.sweep --shapes "$SHAPES" --configs "$CONFIGS" --shard "$SHARD" --nshards "$NSHARDS"
+python -m src.sweep --shapes "$SHAPES" --configs "$CONFIGS" --shard "$SHARD" --nshards "$NSHARDS" \
+    --require-device "${CFSS_GPU:-NVIDIA RTX 4000 Ada Generation}"
