@@ -22,12 +22,11 @@ srun -p research --gres=gpu:rtx4000ada:1 -t 01:00:00 --pty bash
 
 ## Choice for experiments
 
-- **Main GPU (all phase 1 measurements):** RTX 4000 SFF Ada (`gpu:rtx4000ada`, sm_89, 48 SMs, 20 GiB, 70 W). It is the only model on both `research` and `instruction` (euler01–04 serve both), and the most numerous (48 GPUs), so data measured now on `instruction` matches what `research` gives later.
-- **Per-block shared-memory limit:** 101,376 bytes (confirmed by Triton's launch error on this GPU).
+- **Main GPU (all phase 1 measurements):** RTX 4000 Ada Generation, the full-size card (`gpu:rtx4000ada`, sm_89, 48 SMs, 20 GiB), on nodes **euler03 and euler04** (16 GPUs). On `instruction` (euler01–04), jobs use `--exclude=euler01,euler02` because the same gres name also covers the smaller RTX 4000 SFF Ada (70 W) on euler01. Both nodes also serve `research`.
+- **Per-block shared-memory limit:** 101,376 bytes (same for both cards; confirmed by Triton's launch error).
 - **Cross-GPU (E7):** A100 or H100 when available, plus RTX A4500.
 - **Development:** RTX 3060 laptop (sm_86).
 - **Not used:** RTX 2080 Ti (sm_75, outdated for current Triton).
-- The 70 W small-form-factor card may lower its clocks under sustained load; the noise study (phase 1b) checks this.
 
 ## Access and limits
 
@@ -57,6 +56,23 @@ Installed with `bash scripts/setup_env.sh cu132`.
 - Offline (CPU) compile matched the GPU's JIT compile exactly for every launched config: shared memory and register count.
 - The verifier rejected 2 configs (shared memory 147,456 B and 524,288 B); Triton refused both. It accepted 7; all 7 launched.
 - Compile on the compute node's CPU (euler01): stop after TTGIR 0.076 s, full compile 0.74 s.
+
+## Two cards behind one Slurm name
+
+The `rtx4000ada` gres covers two different cards, so timings from different nodes are not comparable. Node check (`nvidia-smi` on each `instruction` node):
+
+| Node | Card |
+| --- | --- |
+| euler01 | RTX 4000 SFF Ada Generation, 70 W, 3,105 MHz max (the probe ran here) |
+| euler02 | unavailable at the time (down, drained or reserved) |
+| euler03 | RTX 4000 Ada Generation, full-size (the timing smoke test ran here) |
+| euler04 | RTX 4000 Ada Generation, full-size |
+
+All measurement jobs run on euler03 or euler04 (`--exclude=euler01,euler02` on `instruction`); euler09 and euler10, which are `research`-only, are not checked yet. `src/sweep.py` records the GPU name in every row and refuses to add rows from a different GPU model to an existing results file.
+
+## Timing smoke test (job 140053)
+
+6 configurations × 2 shapes plus cuBLAS in 0.3 minutes; all 13 launches correct, the one refusal predicted by R1. Details: `results/processed/smoke_rtx4000ada.md`.
 
 ## Offline compilation (no GPU)
 
