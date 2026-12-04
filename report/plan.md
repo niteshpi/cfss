@@ -21,19 +21,23 @@ Gate: a correct, timed GEMM on Euler, and the partial-compile (TTGIR) check.
 - [ ] Slurm account for the `research` partition (none yet; short jobs run on `instruction`)
 - [x] Compile sweep for sm_89, aligned: 1,440 configs, verifier rejects 472 with no false rejects or misses
 - [ ] Compile sweep for sm_89, non-aligned and decode variants
-- [ ] Measurement of one (shape, config) point: correctness, timing, L2 flush (`src/measure.py`)
-- [ ] Resumable measurement sweep (`src/sweep.py`, `slurm/sweep.sbatch`)
-- [ ] First batch job (3 shapes × 20 configs); full-sweep GPU-hours estimated
+- [x] Measurement of one (shape, config) point: correctness, timing, L2 flush (`src/measure.py`)
+- [x] Resumable measurement sweep, split into parallel jobs (`src/sweep.py`, `slurm/sweep.sbatch`)
+- [ ] Timing smoke test on Euler (6 configs × 2 shapes)
 
-### 1b: verifier and dataset
+### 1b: verifier and dataset (in progress)
 
 Gate: verifier scored against real launches, full dataset measured, benchmark frozen.
 
-- [ ] Verifier audit against GPU launches (false rejects and misses per rule)
+- [x] Analysis script: verifier audit, correctness, best vs cuBLAS, noise (`scripts/analyze_sweep.py`)
+- [ ] Verifier audit against GPU launches, on the pilot (18 shapes)
 - [ ] Noise study: run-to-run timing variance (`slurm/noise.sbatch`)
-- [ ] Full sweep: 112,320 (shape, config) points on the RTX 4000 Ada
-- [ ] Schedules emitted as MLIR text (`mlir/emit.py`); optional xDSL dialect
-- [ ] Benchmark frozen (`report/methodology.md` v1)
+- [ ] Pilot sweep: 18 shapes × 1,440 configs
+- [ ] Full sweep: 112,320 (shape, config) points on the RTX 4000 Ada (needs a Slurm account)
+- [x] Schedules emitted as MLIR text, parsed by xDSL (`mlir/emit.py`)
+- [ ] Optional: typed xDSL dialect (`mlir/sched_dialect.py`)
+- [x] Methodology draft, including how verifier accuracy is scored (`report/methodology.md`)
+- [ ] Benchmark frozen (methodology v1 final)
 
 ### 1c: models and search
 

@@ -60,7 +60,8 @@ Built:
 - The Triton GEMM kernel with all knobs exposed (`kernels/matmul.py`).
 - Stage-by-stage offline compiler and a sweep script over all configurations (`src/compile.py`, `scripts/compile_sweep.py`).
 - The verifier, rules R1–R5 (`mlir/verify.py`).
-- Euler setup, GPU probe and Slurm job scripts (`scripts/`, `slurm/`). Test suite: 23 tests pass.
+- Euler setup, GPU probe and Slurm job scripts (`scripts/`, `slurm/`).
+- Measurement of one point (verifier verdict, launch, correctness, time-capped CUDA-event timing with L2 flush) and a resumable sweep split into parallel jobs, with a cuBLAS baseline (`src/measure.py`, `src/sweep.py`). Test suite: 41 tests pass.
 
 First results. Compiler data comes from compiling all 1,440 configurations on a CPU for the RTX 4000 Ada (sm_89) with Triton 3.9.0, the version installed on Euler. The first GPU probe on Euler confirmed it: the CPU compile matched the GPU's own compile exactly in shared memory and registers for every configuration tried.
 
@@ -68,15 +69,22 @@ First results. Compiler data comes from compiling all 1,440 configurations on a 
 - **Stopping after TTGIR works:** about 0.14 s against 0.84 s for a full compile (median), so the cascade's first compile stage is feasible and all compiler feedback can be collected without a GPU.
 - **Alignment changes the kernel.** Triton pipelines the loads only when N and K are divisible by 16, so the non-aligned test family compiles to a different, unpipelined kernel with different shared-memory and register use.
 - **The verifier rejects 472 of 1,440 configurations** on the RTX 4000 Ada, leaving 968 for the GPU, with no mistakes so far:
-    - R1 (shared memory): 348 configurations exceed the 101,376-byte limit; no false rejects and no misses. On the GPU, Triton refused to launch exactly the configurations R1 rejected.
+    - R1 (shared memory): 348 aligned configurations exceed the 101,376-byte limit; no false rejects and no misses. For non-aligned shapes (unpipelined), the estimate was corrected from the GPU probe; it then has no false rejects or misses there either. On the GPU, Triton refused to launch exactly the configurations R1 rejected.
     - R3 (registers): rejects 240 configurations, all of which really spill; it catches 240 of the 392 spilling configurations.
 - **No configuration failed to compile**, so verifier misses can only come from launch limits.
 
-Remaining in phase 1a: the measurement and resumable sweep code, then a first small batch job to time the kernel and size the full sweep.
+Remaining in phase 1a: a timing smoke test on Euler (6 configurations × 2 shapes), which closes the phase.
 
-### Phase 1b: verifier and dataset (next)
+### Phase 1b: verifier and dataset (in progress)
 
-Score the verifier against real launches, measure timing noise, run the full 112,320-point sweep, emit schedules as MLIR, and freeze the benchmark.
+Built:
+
+- Schedules written as MLIR text in generic form and read back; xDSL parses them (`mlir/emit.py`).
+- An analysis of measured sweeps (`scripts/analyze_sweep.py`): verifier accuracy, correctness, best configuration against cuBLAS, and noise.
+- A methodology draft (`report/methodology.md`), including how verifier accuracy is scored. Validity rules (shared memory, threads, tile size) are judged against launches; performance rules (registers) by whether they ever reject a near-best configuration.
+- A pilot set of 18 shapes covering every split, and a noise study (5 points × 3 shapes × 30 repeats).
+
+Running: the pilot sweep (18 shapes × 1,440 configurations) and the noise study on the RTX 4000 Ada. The full 78-shape sweep needs a Slurm account on `research`.
 
 ### Phase 1c: models and search
 
